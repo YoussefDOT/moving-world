@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+._*
+shots
+assets-src
+build/places/vite-cache

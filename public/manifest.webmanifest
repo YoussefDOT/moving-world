@@ -1,0 +1,78 @@
+{
+  "id": "/",
+  "name": "Moving World",
+  "short_name": "Moving World",
+  "description": "A quiet world to walk through. No music, only wind, water and footsteps.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "orientation": "any",
+  "background_color": "#11161a",
+  "theme_color": "#11161a",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "http://localhost:4173/manifest.webmanifest",
+      "id": "http://localhost:4173/"
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/shot-1.webp",
+      "sizes": "1920x1080",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "A lone bench above the valley"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Begin again from the first bench",
+      "short_name": "From spawn",
+      "url": "/?source=app&spawn=1"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sound lab, Moving World</title>
+<style>
+:root { color-scheme: light dark; --bg: #f4f3ee; --fg: #23261f; --dim: #6a6e62; --line: #d6d5cb; --card: #fbfaf6; --on: #4d6b3c; --onfg: #fff; --warn: #a8542a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171a16; --fg: #e4e5dc; --dim: #969b8c; --line: #31352d; --card: #1e221c; --on: #8fae78; --onfg: #14170f; --warn: #d98a5c; } }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; } main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 32px 0 8px; } h3 { font-size: 14px; margin: 16px 0 6px; color: var(--dim); font-weight: 600; } p { margin: 4px 0 12px; max-width: 72ch; } .dim { color: var(--dim); }
+button, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer; } button:hover { border-color: var(--dim); } button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; } button[aria-pressed=true], button.go { background: var(--on); color: var(--onfg); border-color: var(--on); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); gap: 14px; } label { display: inline-flex; gap: 8px; align-items: center; } input[type=range] { width: 150px; accent-color: var(--on); } output { display: inline-block; min-width: 62px; font-variant-numeric: tabular-nums; }
+.scene { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; } @media (max-width: 800px) { .scene { grid-template-columns: 1fr; } } canvas { width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: crosshair; } dl { display: grid; grid-template-columns: 120px 1fr; gap: 2px 12px; margin: 12px 0; font-variant-numeric: tabular-nums; } dt { color: var(--dim); } dd { margin: 0; }
+ol { padding-left: 24px; margin: 0; } li { margin: 6px 0; } li button { margin-right: 6px; } .weak { color: var(--warn); border-color: var(--warn); } #weak { white-space: pre-wrap; }
+</style>
+</head>
+<body><main>
+<h1>Sound lab</h1>
+<p class="dim">Every sound here is computed, none is recorded. The numbers were checked by machine; nobody has listened yet. Use headphones first, then your speakers.</p>
+<div class="row bar">
+  <button class="go" id="start">Start sound</button>
+  <label>Volume <input type="range" id="vol" min="0" max="1" step=".01" value=".85"></label>
+  <button id="mute" aria-pressed="false">Mute</button><button id="narr" aria-pressed="false">Leave room for a voice</button>
+  <span>Loudness now <output id="lufs">off</output></span><span class="dim" id="busy"></span>
+</div>
+
+<h2>Listen to these first</h2>
+<p>Ordered by how likely they are to sound artificial. Press the name, then mark it if it bothers you. The list of marked sounds appears at the bottom.</p>
+<ol id="first"></ol>
+
+<h2>Walk through the world</h2>
+<div class="scene">
+  <div><canvas id="map" width="840" height="840" aria-label="Map. Click to stand somewhere."></canvas><p class="dim">Click the map to stand there. Green dots are sounds that are playing, their size is their level at your ear.</p></div>
+  <div>
+    <div class="row" id="places"></div>
+    <h3>You</h3>
+    <div class="row"><label>Speed <input type="range" id="speed" min="0" max="5" step=".1" value="0"><output id="speedO"></output></label><label>Heading <input type="range" id="head" min="0" max="360" step="5" value="8"><output id="headO"></output></label></div>
+    <div class="row"><label>Water depth <input type="range" id="depth" min="0" max="2.4" step=".02" value="0"><output id="depthO"></output></label><label>Wind <input type="range" id="wind" min="0" max="2.2" step=".05" value="1"><output id="windO"></output></label></div>
+    <div class="row"><label>Ground <select id="ground"><option value="">from the area</option></select></label><label>Room <select id="room"><option value="">outside</option><option>mine</option><option>house</option><option>tower</option></select></label><label>Hour <select id="hour"><option value="">as the area likes</option><option value="12">midday</option><option value="19">evening</option><option value="23">night</option></select></label></div>
+    <div class="row" style="margin-top:8px"><button data-do="jump">Jump and land</button><button data-do="fall">Land from 3 m</button><button data-do="sit">Sit on the ground</button><button data-do="bench">Sit on a bench</button><button data-do="plunge">Fall into water</button><button data-do="flush">Startle a bird</button></div>
+    <dl id="info"></dl>
+  </div>
+</div>
+
+<h2>Single sounds</h2>
+<div class="row"><label>Distance <input type="range" id="dist" min="0" max="100" value="22"><output id="distO"></output></label><label>Direction <input type="range" id="ang" min="-180" max="180" step="5" value="30"><output id="angO"></output></label><button id="quiet">Stop all loops</button></div>
+<h3>Footsteps (six steps)</h3><div class="row" id="steps"></div>
+<h3>Pushing through plants (four seconds)</h3><div class="row" id="plants"></div>
+<h3>Water, body, wood</h3><div class="row" id="shots"></div>
+<h3>Animals</h3><div class="row" id="animals"></div>
+<h3>Loops (press again to stop)</h3><div class="row" id="loops"></div>
+<h2>Marked as weak</h2><p id="weak" class="dim">Nothing marked.</p><button id="copy">Copy the list</button>
+</main><script type="module" src="./audio-lab.js"></script></body></html>

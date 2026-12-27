@@ -1,0 +1,3 @@
+// A buffer that only the graphics card reads needs no second copy in memory. forget() lets those copies go that have arrived there; it returns how many have not yet, so ask again later.
+// The attribute keeps an empty array of the same type, because three asks for the type when it builds a pipeline. Nothing may set needsUpdate on such an attribute afterwards.
+export function forget( renderer, attributes ) { let waiting = 0; for ( const a of attributes ) { if ( ! a.array.byteLength ) continue; if ( renderer.backend.get( a )?.buffer ) a.array = new a.array.constructor( 0 ); else waiting ++; } return waiting; }

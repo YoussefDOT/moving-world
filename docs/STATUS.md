@@ -1,0 +1,42 @@
+# Where Moving World stands (2026-12-27)
+
+## Phase 2: camera play (built 2026-12-27, second round the same day after the user's first try)
+Title page "Walk with your hands", or Esc, "Use your camera". Overview in docs/ARCHITECTURE.md, last section.
+The user said: a solid base, but the head is too fast and inverted, the hands are late and snappy, the head is sometimes taken for a hand, the hands need a more realistic skin.
+Measured with a known body, before -> after: jumps of speed 500-700 -> 95-115 mm/s per frame (true 35-50); delay without the webcam's own 36-56 -> 24-40 ms; a false hand while turning the head 16 % -> 0 % of the frames; view per head degree 1.55 -> about 0.9; turning 44 -> 26 deg/s and only from 13 degrees on.
+"Inverted" could not be reproduced as such: tracker and view go the right way. Two real faults that feel like it were fixed (straight ahead taken from one moment, then endless turning; view swinging back when the face was lost). A mirrored camera is now noticed by the test. Two switches in the menu turn the directions round. ASK the user whether it is right now.
+Not checked: a real webcam, Windows, glasses or a microphone in front of the face, how the sounds sound.
+Tuning knobs: the slider "Hand smoothing" and `Slot` in `src/track/tracker.js` (slow, fast, hi, AHEAD), `GAIN` in `look.js`, `s.goal.set` in `src/track/index.js` (where hands sit in the view), veins and folds in `tools/track/hand.mjs`.
+Ideas not built: other players (the Pose is ready for it), hands that swim, scooping water.
+
+## Phase 1, as it was left the same day ("enough for now")
+Playable from end to end. Run `npm run dev`, then http://localhost:5173/?dev (skips the install page). Last check: 9 places, no failed module, no error (shots/final_check.jpg).
+To resume, read this, then docs/ARCHITECTURE.md, docs/POLISH.md, docs/BUGS.md. The user is careful with usage: work alone, small steps, ask before starting several builders again.
+
+## Finished
+Light, cloud shade, weather moments (src/sky/weather.js), paths, land, water (glare, bridge, puddles, tidal flats), stone places, body with saving on every floor, pause menu, memory leak in kit-stone.js.
+
+## In the code but NOT re-tested (builders were stopped before their last check and wrote no report)
+- src/flora: clear views, lawn that blends into the distance, needles on conifers, salt plants, bugs 1, 3, 9, 10, 13, 18 of docs/BUGS.md (some may be missing).
+- src/places wood parts, src/life, src/audio, src/story: house interior, chairs, bugs 4, 8, 11, 14, 15.
+- src/water: bugs 5, 6, 17 and the streaky river at the stepping stones (shots/s5/f_step3.jpg): probably only started.
+Quick way to test: `node tools/qa/explore.mjs giants seamcut sit water wild audit` with a server from dev/player.vite.config.js on port 5190.
+
+## Left to do
+1. Re-test the list above.
+2. Full photo tour (`tools/qa/tour.sh`) and fix what still looks wrong. The Elder Tree as a far landmark was not judged.
+3. Speed pass: 60 fps held, but the picture runs at 2/3 to 3/4 resolution at 1080p. A few views cost more (stair -60,-690).
+4. Long walk test (`tools/qa/longwalk.mjs`), never run.
+5. Production build, install test in a visible window, new pictures for the install page (public/icons/gate.avif, shot-1.webp are old frames).
+6. Nobody has listened to the sound: docs/MORNING.md has the list.
+
+## Flashing in the Birch Lake forest (user report and video, 2026-12-27)
+Cause, read from the user's video: tree pictures within 50 m asked the shadow map at one single point per height whether the sun reaches them. That map is redrawn every third frame with leaves that had moved, so the answer flipped and a whole tree flashed.
+Fix: `SunShade.soft` averages 32 looks over the crown (6 for real leaves), src/flora/treegpu.js, impostors.js; leaves hold almost still in the two outer shadow maps (`calm` in trees.js castTree); `ClipmapShadowNode.advance()` places the maps before the frame, so matrices and maps belong together; the texel grid hangs on a point close by, so a creeping sun does not make it slide.
+Measured on about 90 real trees: hard flashes 0.3 to 0.6 per frame before, 0 after; worst jump of sunlight 0.91 before, 0.13 after. Waiting for the user's eyes.
+Fixed on the way: raw frame at each change of the picture scale (TAAUNode.js), dust with a hard yes/no sun test (particles.js `glow`).
+Tools: tools/qa/still-flash.mjs (standing still, block jumps per frame), flash-live.mjs, flicker.mjs.
+
+## Online (2026-12-27)
+Repo: https://github.com/YoussefDOT/moving-world. Every push to `main` builds and publishes https://youssefdot.github.io/moving-world/ (.github/workflows/pages.yml).
+The site sits in a folder there, so paths start from `BASE` (src/core/paths.js); at home it is still `/`. `shots/` and `assets-src/` are not in the repo.

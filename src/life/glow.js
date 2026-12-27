@@ -1,0 +1,44 @@
+// Small additive points: fireflies, lit seeds, dew. Size never falls below a pixel; the light is spread instead, so nothing flickers.
+import { AddEquation, AdditiveBlending, BlendMode, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, ZeroFactor, BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMaterial, Sphere, StorageBufferAttribute, Vector3 } from 'three/webgpu';
+import { Fn, mrt, cross, normalize, mix, cameraWorldMatrix, exp, float, instanceIndex, max, positionLocal, positionPrevious, storage, uv, varying, vec4, dot, saturate, smoothstep, uniform } from 'three/tsl';
+import { u } from '../core/uniforms.js'; import { lap } from './lap.js';
+// Additive light must not touch the motion or normal buffers. `reactive`: the material's alpha (0..1) tells the upscaler how little of the old picture to keep
+// there. A moving point needs some, because it has no motion of its own in the buffers and would drag a tail while you stand still.
+// 1 while the camera rests, 0 when it walks or turns: then the upscaler lets go of old pictures by itself, and asking for more would only show raw, dotted pixels
+export const calm = uniform(1);
+export const lightOnly = (m, reactive = false) => { if (reactive) Object.assign(m, { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, blendEquationAlpha: AddEquation, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor }); const add = new BlendMode(AdditiveBlending), out = mrt({ velocity: vec4(0), normal: vec4(0) }); out.setBlendMode('velocity', add); out.setBlendMode('normal', add); m.mrtNode = out; return m; };
+export class Glow {
+  constructor(n, { size = .02, soft = 3.2, minPx = 1.6, soften = 0, react = .22 } = {}) { this.max = n; this.n = 0; this.frames = 0; this.a = new Float32Array(n * 4); this.c = new Float32Array(n * 4); this.p = new Float32Array(n * 4); const mk = (x) => new StorageBufferAttribute(x, 4); this.aA = mk(this.a); this.aC = mk(this.c); this.aP = mk(this.p); const P = storage(this.aP, 'vec4', n).toReadOnly(), A = storage(this.aA, 'vec4', n).toReadOnly(), C = storage(this.aC, 'vec4', n).toReadOnly();
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new Sphere(new Vector3(), 1e5);
+    const m = this.material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }); m.fog = false; lightOnly(m, true); const glow = varying(vec4(0), 'vGlow'); const p = positionLocal.xy;
+    m.positionNode = Fn((bd) => { const a = A.element(instanceIndex), at = a.xyz.add(lap).toVar(), c = C.element(instanceIndex), d = max(at.sub(u.eye).length(), .05).toVar(), want = a.w.mul(size), px = want.mul(u.fovScale).div(d), s = max(px, minPx).div(px).toVar(), blur = soften ? max(float(1), float(soften).div(d)) : float(1); glow.assign(vec4(c.rgb.mul(c.w).div(s.mul(s)).div(blur.mul(blur)), smoothstep(24, 8, px.mul(s).mul(blur)).mul(calm).mul(react))); const o = cameraWorldMatrix.element(0).xyz.mul(p.x).add(cameraWorldMatrix.element(1).xyz.mul(p.y)).mul(want.mul(s).mul(blur)).toVar(); if (bd.needsPreviousData()) positionPrevious.assign(P.element(instanceIndex).xyz.add(lap).add(o)); return at.add(o); })();
+    const q = uv().sub(.5).mul(2), r = dot(q, q); const shape = exp(r.mul(-soft)).mul(saturate(float(1).sub(r))); m.colorNode = vec4(glow.rgb.mul(shape), saturate(shape.mul(3)).mul(glow.w)); const mesh = this.mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.userData.mirror = false; mesh.count = 1; this.a[3] = 1e-4; mesh.renderOrder = 1100; mesh.matrixAutoUpdate = false; }
+  begin() { this.n = 0; }
+  add(x, y, z, size, r, g, b, e, px = x, py = y, pz = z) { if (e <= .002 || this.n >= this.max) return; const k = this.n++ * 4; this.a[k] = x; this.a[k + 1] = y; this.a[k + 2] = z; this.a[k + 3] = size; this.p[k] = px; this.p[k + 1] = py; this.p[k + 2] = pz; this.c[k] = r; this.c[k + 1] = g; this.c[k + 2] = b; this.c[k + 3] = e; }
+  end() { const m = this.mesh; if (++this.frames < 8 && !this.n) return; m.count = this.n; m.visible = this.n > 0; if (!this.n) return; for (const a of [this.aA, this.aC, this.aP]) { if (!a.updateRanges.length) a.addUpdateRange(0, 4); a.updateRanges[0].count = this.n * 4; a.needsUpdate = true; } }
+}
+
+// thin threads: silk, kite string. Each is a camera-facing ribbon that never gets thinner than most of a pixel, it only gets fainter
+export class Threads {
+  constructor(n, { minPx = .8 } = {}) { this.max = n; this.n = 0; this.frames = 0; this.a = new Float32Array(n * 4); this.b = new Float32Array(n * 4); this.c = new Float32Array(n * 4); const mk = (x) => new StorageBufferAttribute(x, 4); this.at = [mk(this.a), mk(this.b), mk(this.c)]; const [A, B, C] = this.at.map((x) => storage(x, 'vec4', n).toReadOnly());
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]); g.boundingSphere = new Sphere(new Vector3(), 1e5);
+    const m = this.material = lightOnly(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending })); m.fog = false; const col = varying(vec4(0), 'vThread');
+    m.positionNode = Fn(() => { const a = A.element(instanceIndex), b = B.element(instanceIndex), c = C.element(instanceIndex), p = mix(a.xyz, b.xyz, positionLocal.y).add(lap).toVar(), v = p.sub(u.eye).toVar(), d = max(v.length(), .05), px = a.w.mul(u.fovScale).div(d), s = max(px, minPx).div(px); col.assign(vec4(c.rgb.mul(c.w).div(s), positionLocal.x)); return p.add(normalize(cross(b.xyz.sub(a.xyz), v)).mul(positionLocal.x).mul(a.w.mul(.5)).mul(s)); })();
+    m.colorNode = vec4(col.rgb.mul(saturate(float(1).sub(col.w.mul(col.w)).mul(1.5))), 1); const mesh = this.mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.userData.mirror = false; mesh.count = 1; mesh.renderOrder = 1099; mesh.matrixAutoUpdate = false; }
+  begin() { this.n = 0; }
+  add(ax, ay, az, bx, by, bz, w, r, g, b, e) { if (this.n >= this.max) return; const k = this.n++ * 4; this.a[k] = ax; this.a[k + 1] = ay; this.a[k + 2] = az; this.a[k + 3] = w; this.b[k] = bx; this.b[k + 1] = by; this.b[k + 2] = bz; this.c[k] = r; this.c[k + 1] = g; this.c[k + 2] = b; this.c[k + 3] = e; }
+  end() { const m = this.mesh; if (++this.frames < 8 && !this.n) return; m.count = this.n; m.visible = this.n > 0; if (!this.n) return; for (const a of this.at) { if (!a.updateRanges.length) a.addUpdateRange(0, 4); a.updateRanges[0].count = this.n * 4; a.needsUpdate = true; } }
+}
+
+// Nothing to see: soft discs behind small moving things that only tell the upscaler to let go of the old picture there. Without them a butterfly over
+// a detailed meadow leaves a trail of its colour while the camera stands still, because still pixels keep their history for about a second.
+export class Wake {
+  constructor(n = 280, react = .2) { this.max = n; this.n = 0; this.frames = 0; this.a = new Float32Array(n * 4); this.aA = new StorageBufferAttribute(this.a, 4); const A = storage(this.aA, 'vec4', n).toReadOnly();
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.boundingSphere = new Sphere(new Vector3(), 1e5);
+    const m = lightOnly(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), true), p = positionLocal.xy; m.fog = false; m.name = 'life wake'; m.positionNode = Fn(() => { const a = A.element(instanceIndex), at = a.xyz.add(lap).toVar(); return at.add(cameraWorldMatrix.element(0).xyz.mul(p.x).add(cameraWorldMatrix.element(1).xyz.mul(p.y)).mul(max(a.w, at.sub(u.eye).length().mul(3).div(u.fovScale)))); })();
+    const q = varying(p); m.colorNode = vec4(0, 0, 0, saturate(float(1).sub(dot(q, q)).mul(2.5)).mul(calm).mul(react)); const mesh = this.mesh = new Mesh(g, m); mesh.name = 'life:wake'; mesh.frustumCulled = false; mesh.userData.mirror = false; mesh.count = 1; mesh.renderOrder = 1097; mesh.matrixAutoUpdate = false; }
+  begin() { this.n = 0; }
+  // from where it was to where it is, stretched over the last few frames
+  add(x, y, z, px, py, pz, r) { if (this.n >= this.max) return; const k = this.n++ * 4, dx = x - px, dy = y - py, dz = z - pz; this.a[k] = x - dx * 4; this.a[k + 1] = y - dy * 4; this.a[k + 2] = z - dz * 4; this.a[k + 3] = r + Math.min(.6, Math.sqrt(dx * dx + dy * dy + dz * dz) * 3.5); }
+  end() { const m = this.mesh; if (++this.frames < 8 && !this.n) return; m.count = this.n; m.visible = this.n > 0 && calm.value > .05; if (!m.visible) return; const a = this.aA; if (!a.updateRanges.length) a.addUpdateRange(0, 4); a.updateRanges[0].count = this.n * 4; a.needsUpdate = true; }
+}

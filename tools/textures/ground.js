@@ -1,0 +1,2 @@
+// Layer order of the ground texture array. Shared by the bake, the texture builder and the terrain shader.
+export const GROUND = ['forrest_ground_01', 'withered_grass', 'forest_leaves_02', 'leaves_forest_ground', 'forrest_ground_03', 'rocky_trail', 'gravel_floor', 'ganges_river_pebbles', 'mossy_rock', 'rock_face_03', 'mud_forest', 'sand_03', 'snow_02', 'mossy_cobblestone', 'grassy_cobblestone', 'rock_boulder_dry', 'aerial_rocks_02']; // the last one is the far cliff photo, 47 m per tile

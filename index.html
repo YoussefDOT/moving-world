@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving World</title>
+<meta name="description" content="A quiet world to walk through. No music, only wind, water and footsteps.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<meta name="theme-color" content="#11161a">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Moving World"></canvas>
+<div class="drag"></div>
+<div id="hud"></div>
+<main id="gate" data-view="BLANK">
+  <img class="still" src="/icons/gate.avif" alt="" fetchpriority="high" decoding="async">
+  <div class="col" role="group" aria-live="polite">
+    <h1>Moving World</h1>
+    <p data-line></p>
+    <button data-main type="button"></button>
+    <a data-open href="?source=tab" target="_blank" rel="noopener">Open in app</a>
+    <div class="bar" role="progressbar" aria-label="Loading the world" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <button data-cam type="button" hidden>Walk with your hands</button>
+    <button data-quiet type="button">continue in website</button>
+  </div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

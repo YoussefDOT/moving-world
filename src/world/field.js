@@ -1,0 +1,64 @@
+// field.js - the baked world for the CPU: feet, audio, placement, water physics. Same decoded numbers the GPU maps are made of.
+// Any coordinate is fine (the world wraps). No query allocates; returned objects are shared, so copy what you keep.
+import { GROUND } from '../../tools/textures/ground.js'; import { corridor } from './data.js'; import { L, HALF, wrapD } from './wrap.js';
+
+const DIR = '/world/map/', N = L, M = L / 2, inflate = async ( u8 ) => new Uint8Array( await new Response( new Blob( [ u8 ] ).stream().pipeThrough( new DecompressionStream( 'deflate-raw' ) ) ).arrayBuffer() );
+async function decodeHeight( buf, f ) {
+	const H = new Float32Array( N * N ), k = f.span / 65535, bytes = new Uint8Array( buf );
+	await Promise.all( f.chunks.map( async ( [ off, len ], b ) => { const s = await inflate( bytes.subarray( off, off + len ) ), rows = s.length / 2 / N, half = rows * N; let up = new Uint16Array( N ), cur = new Uint16Array( N ), q = 0, o = b * f.band * N;
+		for ( let j = 0; j < rows; j ++ ) { let left = 0, ul = 0; for ( let i = 0; i < N; i ++, q ++, o ++ ) { const z = s[ q ] | s[ half + q ] << 8, u = up[ i ], v = ( ( i ? left + u - ul : u ) + ( ( z >>> 1 ) ^ - ( z & 1 ) ) ) & 65535; cur[ i ] = v; H[ o ] = f.lo + v * k; left = v; ul = u; } const t = up; up = cur; cur = t; } } ) );
+	return H; }
+// planes [first .. first + count) interleaved into one byte array
+async function decodePlanes( buf, f, first = 0, count = f.ch ) {
+	const n = f.n, out = new Uint8Array( n * n * count ), bytes = new Uint8Array( buf );
+	await Promise.all( Array.from( { length: count }, async ( _, c ) => { const [ off, len ] = f.chunks[ first + c ], s = await inflate( bytes.subarray( off, off + len ) ), row = n * count; let o = c, q = 0;
+		for ( let j = 0; j < n; j ++ ) { let left = 0, ul = 0; for ( let i = 0; i < n; i ++, q ++, o += count ) { const u = j ? out[ o - row ] : 0, v = ( left + u - ul + s[ q ] ) & 255; out[ o ] = v; left = v; ul = u; } } } ) );
+	return out; }
+
+// surface under a foot per ground layer: [ audio name (report 06 SURF), roughness of the footing, hardness ]
+const FOOT = { forrest_ground_01: [ 'grass', .30, .25 ], withered_grass: [ 'grass', .30, .25 ], forest_leaves_02: [ 'leaves', .35, .2 ], leaves_forest_ground: [ 'leaves', .35, .2 ], forrest_ground_03: [ 'dirt', .22, .35 ], rocky_trail: [ 'dirt', .18, .55 ], gravel_floor: [ 'gravel', .50, .6 ], ganges_river_pebbles: [ 'gravel', .55, .7 ], mossy_rock: [ 'moss', .30, .35 ], rock_face_03: [ 'stone', .60, .9 ], mud_forest: [ 'mud', .40, .1 ], sand_03: [ 'sand', .35, .1 ], snow_02: [ 'sand', .40, .1 ], mossy_cobblestone: [ 'stone', .25, .85 ], grassy_cobblestone: [ 'stone', .22, .85 ], rock_boulder_dry: [ 'stone', .35, .9 ], aerial_rocks_02: [ 'stone', .60, .9 ] };
+// a ground layer added later without an entry here counts as rock instead of crashing the walker
+const ROCK = [ 'stone', .5, .9 ], FEET = GROUND.map( g => FOOT[ g ] ?? ROCK ), NOFOOT = GROUND.filter( g => ! FOOT[ g ] ); if ( NOFOOT.length ) console.warn( 'field.js: no surface entry for ground layer', NOFOOT.join( ', ' ) );
+const PATH_FOOT = { way: [ 'dirt', .10, .5 ], track: [ 'dirt', .14, .45 ], gravel: [ 'gravel', .30, .6 ], stair: [ 'stone', .10, .9 ], road: [ 'stone', .20, .85 ] };
+
+// nearest point on the path network, bucketed 32 m cells, 24 m reach
+function pathIndex( paths ) { const C = 32, n = N / C, R = 24, tot = paths.reduce( ( s, p ) => s + p.pts.length - 1, 0 ), a = new Float32Array( tot * 6 ), line = new Uint8Array( tot ), cells = Array.from( { length: n * n }, () => [] ); let k = 0;
+	paths.forEach( ( p, l ) => { for ( let i = 0; i < p.pts.length - 1; i ++, k ++ ) { const u = p.pts[ i ], v = p.pts[ i + 1 ]; a.set( [ u[ 0 ], u[ 1 ], v[ 0 ] - u[ 0 ], v[ 1 ] - u[ 1 ], u[ 2 ], v[ 2 ] ], k * 6 ); line[ k ] = l; const x0 = Math.floor( ( Math.min( u[ 0 ], v[ 0 ] ) - R ) / C ), x1 = Math.floor( ( Math.max( u[ 0 ], v[ 0 ] ) + R ) / C ), z0 = Math.floor( ( Math.min( u[ 1 ], v[ 1 ] ) - R ) / C ), z1 = Math.floor( ( Math.max( u[ 1 ], v[ 1 ] ) + R ) / C ); for ( let z = z0; z <= z1; z ++ ) for ( let x = x0; x <= x1; x ++ ) cells[ ( z & ( n - 1 ) ) * n + ( x & ( n - 1 ) ) ].push( k ); } } );
+	const start = new Uint32Array( n * n + 1 ); cells.forEach( ( c, i ) => start[ i + 1 ] = start[ i ] + c.length ); const items = new Uint32Array( start[ n * n ] ); cells.forEach( ( c, i ) => items.set( c, start[ i ] ) ); const out = { d: 1e9, path: - 1, y: 0, dx: 0, dz: 1 };
+	return ( x, z ) => { const c = ( Math.floor( z / C ) & ( n - 1 ) ) * n + ( Math.floor( x / C ) & ( n - 1 ) ), e = start[ c + 1 ]; let bd = R * R, bs = - 1, bt = 0;
+		for ( let i = start[ c ]; i < e; i ++ ) { const o = items[ i ] * 6, px = wrapD( x - a[ o ] ), pz = wrapD( z - a[ o + 1 ] ), dx = a[ o + 2 ], dz = a[ o + 3 ]; let t = ( px * dx + pz * dz ) / ( dx * dx + dz * dz ); t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - dx * t, ez = pz - dz * t, d = ex * ex + ez * ez; if ( d < bd ) { bd = d; bs = o; bt = t; } }
+		if ( bs < 0 ) { out.d = 99; out.path = - 1; return out; } const l = Math.hypot( a[ bs + 2 ], a[ bs + 3 ] ) || 1; out.d = Math.sqrt( bd ); out.path = line[ bs / 6 ]; out.y = a[ bs + 4 ] + ( a[ bs + 5 ] - a[ bs + 4 ] ) * bt; out.dx = a[ bs + 2 ] / l; out.dz = a[ bs + 3 ] / l; return out; }; }
+
+export async function createField( { json, bin } ) {
+	const world = await json( DIR + 'world.json' ), f = world.files, [ bh, bc, bm, bg, bb, bw, be ] = await Promise.all( [ 'height', 'control', 'mask', 'geo', 'biome', 'water', 'wet' ].map( n => bin( DIR + n + '.bin' ) ) ), wetBits = await inflate( new Uint8Array( be ) );
+	const [ H, control, mask, geo, biome, lvlB, body, flowB, turb ] = await Promise.all( [ decodeHeight( bh, f.height ), decodePlanes( bc, f.control ), decodePlanes( bm, f.mask ), decodePlanes( bg, f.geo ), decodePlanes( bb, f.biome ), decodePlanes( bw, f.water, 0, 2 ), decodePlanes( bw, f.water, 2, 1 ), decodePlanes( bw, f.water, 3, 2 ), decodePlanes( bw, f.water, 5, 1 ) ] );
+	const lvl = new Uint16Array( lvlB.buffer ), flow = new Int8Array( flowB.buffer ), NB = world.biomes.length, yk = f.height.span / 65535, y0 = f.height.lo, near = pathIndex( world.paths );
+
+	const height = ( x, z ) => { const fx = x + HALF, fz = z + HALF, ix = Math.floor( fx ), iz = Math.floor( fz ), u = fx - ix, v = fz - iz, x0 = ix & 4095, x1 = ( x0 + 1 ) & 4095, r0 = ( iz & 4095 ) * 4096, r1 = ( ( iz + 1 ) & 4095 ) * 4096, a = H[ r0 + x0 ], b = H[ r0 + x1 ], c = H[ r1 + x0 ], d = H[ r1 + x1 ]; return a + ( b - a ) * u + ( c - a + ( a - b - c + d ) * u ) * v; };
+	const nrm = { x: 0, y: 1, z: 0 };
+	const normal = ( x, z, o = nrm ) => { const e = .7, a = ( height( x + e, z ) - height( x - e, z ) ) / ( 2 * e ), b = ( height( x, z + e ) - height( x, z - e ) ) / ( 2 * e ), l = 1 / Math.sqrt( a * a + 1 + b * b ); o.x = - a * l; o.y = l; o.z = - b * l; return o; };
+	const W = { y: 0, depth: 0, vx: 0, vz: 0, body: 0, turb: 0 }, W2 = { ...W };
+	const water = ( x, z ) => waterTo( x, z, W ), waterTo = ( x, z, W ) => { // water above the ground at this spot, or null. Level is blended over the wet corners of a 2 m cell, depth uses the exact ground
+		const fx = ( x + HALF ) / 2, fz = ( z + HALF ) / 2, ix = Math.floor( fx ), iz = Math.floor( fz ), u = fx - ix, v = fz - iz, x0 = ix & 2047, x1 = ( x0 + 1 ) & 2047, r0 = ( iz & 2047 ) * 2048, r1 = ( ( iz + 1 ) & 2047 ) * 2048, a = r0 + x0, b = r0 + x1, c = r1 + x0, d = r1 + x1, la = lvl[ a ], lb = lvl[ b ], lc = lvl[ c ], ld = lvl[ d ]; if ( ! ( la | lb | lc | ld ) ) return null;
+		{ const X = x + HALF, Z = z + HALF, i = Math.floor( X ), j = Math.floor( Z ), p = X - i, q = Z - j, i0 = i & 4095, i1 = ( i0 + 1 ) & 4095, j0 = ( j & 4095 ) * 512, j1 = ( ( j + 1 ) & 4095 ) * 512, B = ( r, c ) => wetBits[ r + ( c >> 3 ) ] >> ( c & 7 ) & 1; if ( ( B( j0, i0 ) * ( 1 - p ) + B( j0, i1 ) * p ) * ( 1 - q ) + ( B( j1, i0 ) * ( 1 - p ) + B( j1, i1 ) * p ) * q < .5 ) return null; }   // beyond the bank the level is only an extension, not water
+		const wa = la ? ( 1 - u ) * ( 1 - v ) + 1e-6 : 0, wb = lb ? u * ( 1 - v ) + 1e-6 : 0, wc = lc ? ( 1 - u ) * v + 1e-6 : 0, wd = ld ? u * v + 1e-6 : 0, s = 1 / ( wa + wb + wc + wd ), y = y0 + yk * ( la * wa + lb * wb + lc * wc + ld * wd ) * s, dep = y - height( x, z ); if ( dep <= .003 ) return null;
+		const m = wa >= wb && wa >= wc && wa >= wd ? a : wb >= wc && wb >= wd ? b : wc >= wd ? c : d, q = s * 2.5 / 127; W.y = y; W.depth = dep; W.body = body[ m ]; W.vx = ( flow[ a * 2 ] * wa + flow[ b * 2 ] * wb + flow[ c * 2 ] * wc + flow[ d * 2 ] * wd ) * q; W.vz = ( flow[ a * 2 + 1 ] * wa + flow[ b * 2 + 1 ] * wb + flow[ c * 2 + 1 ] * wc + flow[ d * 2 + 1 ] * wd ) * q; W.turb = ( turb[ a ] * wa + turb[ b ] * wb + turb[ c ] * wc + turb[ d ] * wd ) * s / 255; return W; };
+	const texel = ( x, z ) => ( Math.round( ( z + HALF ) / 2 ) & 2047 ) * 2048 + ( Math.round( ( x + HALF ) / 2 ) & 2047 );
+	const smooth = ( A, ch, c, x, z ) => { const fx = ( x + HALF ) / 2, fz = ( z + HALF ) / 2, ix = Math.floor( fx ), iz = Math.floor( fz ), u = fx - ix, v = fz - iz, x0 = ix & 2047, x1 = ( x0 + 1 ) & 2047, r0 = ( iz & 2047 ) * 2048, r1 = ( ( iz + 1 ) & 2047 ) * 2048, p = A[ ( r0 + x0 ) * ch + c ], q = A[ ( r0 + x1 ) * ch + c ], r = A[ ( r1 + x0 ) * ch + c ], s = A[ ( r1 + x1 ) * ch + c ]; return ( p + ( q - p ) * u + ( r - p + ( p - q - r + s ) * u ) * v ) / 255; };
+	const biomes = ( x, z, o ) => { const fx = ( x + HALF ) / 8, fz = ( z + HALF ) / 8, ix = Math.floor( fx ), iz = Math.floor( fz ), u = fx - ix, v = fz - iz, x0 = ix & 511, x1 = ( x0 + 1 ) & 511, r0 = ( iz & 511 ) * 512, r1 = ( ( iz + 1 ) & 511 ) * 512, a = ( r0 + x0 ) * NB, b = ( r0 + x1 ) * NB, c = ( r1 + x0 ) * NB, d = ( r1 + x1 ) * NB, wa = ( 1 - u ) * ( 1 - v ), wb = u * ( 1 - v ), wc = ( 1 - u ) * v, wd = u * v; let s = 0; for ( let k = 0; k < NB; k ++ ) s += o[ k ] = biome[ a + k ] * wa + biome[ b + k ] * wb + biome[ c + k ] * wc + biome[ d + k ] * wd; for ( let k = 0; k < NB; k ++ ) o[ k ] /= s; return o; };
+	const S = { name: 'grass', surface: 'grass', rough: .3, hard: .25, wet: 0, layer: 0, biome: 0 };
+	const surface = ( x, z ) => { const o = texel( x, z ) * 4, second = control[ o + 2 ] > 102 && ( ( Math.floor( x * 1.7 ) * 73856093 ^ Math.floor( z * 1.7 ) * 19349663 ) & 255 ) < control[ o + 2 ], layer = control[ o + ( second ? 1 : 0 ) ], area = control[ o + 3 ]; let k = FEET[ layer ] ?? ROCK, name = k[ 0 ];
+		if ( name === 'grass' && ( area === 4 || area === 5 ) && mask[ o + 2 ] > 150 ) name = 'tallGrass'; if ( ( name === 'moss' || name === 'dirt' ) && ( area === 2 || area === 11 ) && mask[ o + 3 ] > 90 ) name = 'needles';
+		if ( layer < 13 ) { const p = near( x, z ); if ( p.path >= 0 && p.d < world.paths[ p.path ].w + .1 ) { k = PATH_FOOT[ world.paths[ p.path ].kind ]; name = k[ 0 ]; } }
+		S.rough = k[ 1 ]; S.hard = k[ 2 ]; S.wet = mask[ o + 1 ] / 255; S.layer = layer; S.biome = area; const w = waterTo( x, z, W2 ); if ( w ) { S.wet = 1; if ( w.depth > .012 ) { S.rough = Math.min( .5, S.rough + .1 ); name = 'shallows'; } } S.name = S.surface = name; return S; };
+	const tun = world.tunnel, TU = { d: 0, y: 0, w: 0, h: 0, s: 0 };
+	const tunnel = ( x, z ) => { // nearest point of the mine's centre line: d = distance, y = floor, w = half width, h = height, s = metres from the mouth. null when over 20 m away
+		if ( ! tun || Math.abs( wrapD( x - 1220 ) ) > 110 || Math.abs( wrapD( z - 1125 ) ) > 90 ) return null; let bd = 400, acc = 0; const px = 1220 + wrapD( x - 1220 ), pz = 1125 + wrapD( z - 1125 );
+		for ( let i = 0; i < tun.length - 1; i ++ ) { const a = tun[ i ], b = tun[ i + 1 ], dx = b[ 0 ] - a[ 0 ], dz = b[ 1 ] - a[ 1 ], l2 = dx * dx + dz * dz; let t = ( ( px - a[ 0 ] ) * dx + ( pz - a[ 1 ] ) * dz ) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = px - a[ 0 ] - dx * t, ez = pz - a[ 1 ] - dz * t, d = ex * ex + ez * ez, l = Math.sqrt( l2 ); if ( d < bd ) { bd = d; TU.y = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t; TU.w = a[ 3 ] + ( b[ 3 ] - a[ 3 ] ) * t; TU.h = a[ 4 ] + ( b[ 4 ] - a[ 4 ] ) * t; TU.s = acc + l * t; } acc += l; } if ( bd >= 400 ) return null; TU.d = Math.sqrt( bd ); return TU; };
+	const hole = ( x, z ) => { for ( const h of world.holes ) { const a = wrapD( x - h.x ), b = wrapD( z - h.z ); if ( a * a + b * b < h.r * h.r ) return true; } return false; };
+
+	return { world, L, heights: H, control, mask, geo, biome, waterLevel: lvl, waterBody: body, waterFlow: flow, waterTurb: turb, levelOf: q => y0 + yk * q,
+		height, normal, water, surface, biomes, corridor, hole, tunnel, path: near, pathDist: ( x, z ) => near( x, z ).d,
+		grass: ( x, z ) => smooth( mask, 4, 2, x, z ), canopy: ( x, z ) => smooth( mask, 4, 3, x, z ), wetness: ( x, z ) => smooth( mask, 4, 1, x, z ), ridge: ( x, z ) => smooth( geo, 3, 0, x, z ) * 2 - 1, sky: ( x, z ) => smooth( geo, 3, 1, x, z ), horizon: ( x, z ) => smooth( geo, 3, 2, x, z ) * Math.PI / 4,
+		bodyInfo: id => world.bodies[ id - 1 ] };
+}

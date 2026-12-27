@@ -1,0 +1,4 @@
+// Dev server of the life builder: own port and own dependency cache, so it never shares state with the other dev servers.
+import base from '../vite.config.js';
+import { fileURLToPath } from 'node:url';
+export default { ...base, root: fileURLToPath(new URL('..', import.meta.url)), cacheDir: 'node_modules/.vite-life', optimizeDeps: { include: ['three/webgpu', 'three/tsl', 'three/addons/geometries/ConvexGeometry.js', 'three/addons/math/Halton.js', 'three/addons/tsl/display/BloomNode.js', 'three/addons/tsl/display/GTAONode.js', 'three/addons/tsl/utils/TAAUtils.js', 'three/addons/utils/Reprojection.js', 'three/examples/jsm/utils/BufferGeometryUtils.js'] }, server: { ...base.server, port: 5188, hmr: false, watch: { ignored: ['**/shots/**', '**/docs/**', '**/assets-src/**', '**/public/world/**', '**/._*'] } } };

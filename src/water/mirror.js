@@ -1,0 +1,16 @@
+// Planar reflection of the big shapes for the still water nearest the walker. Reversed-depth oblique clip (three's reflector() cannot do this).
+import { RenderTarget, HalfFloatType, NearestFilter, Matrix4, Plane, Vector3, Vector4 } from 'three/webgpu';
+import { texture, uniform } from 'three/tsl';
+export const MIRROR_LAYER = 5;
+export class Mirror {
+  constructor(ctx, w = 640, h = 360) { this.ctx = ctx; this.rt = new RenderTarget(w, h, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter }); this.rt.texture.name = 'Water mirror'; this.tex = texture(this.rt.texture); const c = this.cam = ctx.camera.clone(); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; c.layers.set(MIRROR_LAYER);
+    this.M = new Matrix4(); this.F = new Matrix4().makeScale(1, -1, 1); this.p = new Plane(); this.up = new Vector3(0, 1, 0); this.C3 = new Vector3(); this.C = new Vector4(); this.Q = new Vector4(); this.level = null; this.vp = uniform(new Matrix4()); }
+  /** Big shapes only: land, sky, trees, places, falls. Re-tagged now and then, because modules stream objects in. Opt out with userData.mirror = false, in with true. */
+  tag() { const sc = this.ctx.scene; for (const o of sc.children) { if (o.isLight) { o.layers.enable(MIRROR_LAYER); continue; } const f = o.userData.mirror; if (f === false || (f !== true && !/^(terrain|sky|tree|trees|impostor|far|places|wood|willow)/i.test(o.name))) continue; const big = /^(terrain|sky|tree|trees|impostor|far|water)/i.test(o.name); o.traverse((q) => { if (q.userData.mirror === false || !(q.layers.mask & 1)) { q.layers.disable(MIRROR_LAYER); return; } if (q.isMesh && !big) { const g = q.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere, d = this.C3.copy(s.center).applyMatrix4(q.matrixWorld).distanceTo(this.ctx.camera.position); if (s.radius < 1.2 || (d - s.radius) * .045 > s.radius) { q.layers.disable(MIRROR_LAYER); return; } } q.layers.enable(MIRROR_LAYER); }); } }
+  render(level) { this.level = level;
+    const { renderer, scene, camera } = this.ctx, c = this.cam; c.near = camera.near; c.far = camera.far; c.matrixWorld.copy(camera.matrixWorld).premultiply(this.M.set(1, 0, 0, 0, 0, -1, 0, 2 * level, 0, 0, 1, 0, 0, 0, 0, 1)).multiply(this.F); c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    c.projectionMatrix.copy(camera.projectionMatrix); const e = c.projectionMatrix.elements, p = this.p.set(this.up, -(level - .02)).applyMatrix4(c.matrixWorldInverse), C = this.C.set(p.normal.x, p.normal.y, p.normal.z, p.constant), Q = this.Q.set((Math.sign(C.x) + e[8]) / e[0], (Math.sign(C.y) + e[9]) / e[5], -1, 1 / c.far), k = 1 / C.dot(Q);
+    e[2] = e[3] - k * C.x; e[6] = e[7] - k * C.y; e[10] = e[11] - k * C.z; e[14] = e[15] - k * C.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c._reversedDepth = true; this.vp.value.multiplyMatrices(camera.projectionMatrix, c.matrixWorldInverse);
+    const rt = renderer.getRenderTarget(), mr = renderer.getMRT(), au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; renderer.setMRT(null); renderer.setRenderTarget(this.rt); renderer.render(scene, c); renderer.setRenderTarget(rt); renderer.setMRT(mr); scene.matrixWorldAutoUpdate = au;
+  }
+}

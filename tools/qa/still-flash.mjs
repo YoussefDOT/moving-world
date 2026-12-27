@@ -1,0 +1,17 @@
+// Stands still in real time and counts, frame by frame, how many small blocks of the picture jump. A steady picture gives a few, a fault gives a rhythm such as 150 130 10 150 130 10.
+// node tools/qa/still-flash.mjs --port 5191 --spots "x,z,h;..." [--walk seconds] [--js "..."] [--tag name] [--preset footage]
+import { launch, sleep } from '../cdp.mjs'; import { lock } from '../lock.mjs'; import { writeFileSync } from 'node:fs';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, walk = +opt('walk', 0), spots = opt('spots', '-300,735,120').split(';').map((s) => s.split(',').map(Number)), free = await lock(); setTimeout(() => process.exit(3), 110000).unref(); let b;
+try {
+  b = await launch({ port: 9896, w: +opt('w', 1278), h: +opt('h', 900) }); await b.goto(`http://localhost:${opt('port', 5191)}/?dev&trees&full${opt('q', '')}`); for (let i = 0; i < 400; i++) { if (await b.eval('globalThis.__ready||0').catch(() => 0)) break; await sleep(150); }
+  await b.eval(`(()=>{const c=__mw.ctx,M=c.modules;${opt('js', '')}
+    const cv=document.querySelector('canvas'),W=cv.clientWidth/6|0,H=cv.clientHeight/6|0,A=new OffscreenCanvas(W*6,H*6),x=A.getContext('2d',{willReadFrequently:true});c.grade.grain.value=0;let p=null;const L=globalThis.__sf={on:false,c:[],score:null,W,H,ticks:[]};
+    const f=()=>{requestAnimationFrame(f);if(!L.on){p=null;return;}c.grade.grain.value=0;x.drawImage(cv,0,0,W*6,H*6);const w=W*6,q=new Uint32Array(x.getImageData(0,0,w,H*6).data.buffer),g=new Float32Array(W*H);for(let Y=0,j=0;Y<H*6;Y++){const r=(Y/6|0)*W;for(let X=0;X<w;X++,j++){const v=q[j];g[r+(X/6|0)]+=((v&255)*.3+(v>>8&255)*.59+(v>>16&255)*.11)/36;}}let k=0;for(let i=0;i<W*H;i++){if(p){const v=Math.abs(g[i]-p[i]);if(v>4){k++;L.score[i]+=v;}}}p=g;L.last=g;L.c.push(k);L.ticks.push(c.shadow._tick);};requestAnimationFrame(f);})()`);
+  const variants = opt('variants') ? opt('variants').split(';;').map((v) => v.split('::')) : [['', '']]; let k = -1;
+  for (const [x, z, h] of spots) for (const [vn, js] of variants) { k++; if (js) await b.eval(`(()=>{const c=__mw.ctx,M=c.modules;${js}})()`);
+    await b.eval(`(()=>{const c=__mw.ctx,q=c.player;q.input.keys.clear();q.drift.on=false;q.place(${x},${z},${-h}*Math.PI/180,0.03);c.events.emit('teleport')})()`); await sleep(1500);
+    if (walk) { await b.eval(`__mw.ctx.player.input.keys.add('KeyW')`); await sleep(walk * 1000); await b.eval(`__mw.ctx.player.input.keys.clear()`); } await sleep(1300);
+    await b.eval('__sf.c=[];__sf.ticks=[];__sf.score=new Float32Array(__sf.W*__sf.H);__sf.on=true'); await sleep(1500);
+    const r = await b.eval(`(()=>{const L=__sf;L.on=false;const p=__mw.ctx.player.pos,t=L.ticks,o=new Uint8Array(L.W*L.H*3);for(let i=0;i<L.W*L.H;i++){const g=L.last[i]/2;o[i*3]=Math.min(255,g+L.score[i]*1.2);o[i*3+1]=o[i*3+2]=g;}let s='';for(let i=0;i<o.length;i+=8190)s+=btoa(String.fromCharCode(...o.subarray(i,i+8190)));return {at:[p.x.toFixed(1),p.z.toFixed(1)],ticksPerFrame:((t[t.length-1]-t[0])/(t.length-1)).toFixed(2),elev:__mw.ctx.modules.sky.mood.elev.toFixed(2),frames:L.c.length,mean:(L.c.reduce((a,b)=>a+b,0)/L.c.length).toFixed(1),series:L.c.slice(4,40).join(' '),W:L.W,H:L.H,map:s}})()`);
+    writeFileSync(`shots/flicker/sf_${opt('tag', 'x')}_${k}.rgb`, Buffer.from(r.map, 'base64')); delete r.map; console.log(`${x},${z},${h} ${vn}`, JSON.stringify(r)); }
+} catch (e) { console.log('ERR', e.message); } finally { b?.close(); free(); } process.exit(0);

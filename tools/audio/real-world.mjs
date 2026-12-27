@@ -1,0 +1,3 @@
+// Loads the baked game world in Node, for audio tests against the true map. Returns null when nothing is baked.
+import { readFile } from 'node:fs/promises'; const root = new URL('../../public', import.meta.url);
+export async function realField() { try { const { createField } = await import('../../src/world/field.js'), url = u => new URL(root.href + u.split('?')[0]); return await createField({ json: async u => JSON.parse(await readFile(url(u), 'utf8')), bin: async u => { const b = await readFile(url(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } }); } catch (e) { return { error: e.message }; } }

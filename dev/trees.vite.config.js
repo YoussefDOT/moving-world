@@ -1,0 +1,4 @@
+// Private dev server for the tree bench: own port and dependency cache, no reloads when another builder saves a file. All addons are named here, so a new import somewhere never swaps three in the middle of a run.
+import base from '../vite.config.js';
+const deps = [ 'three/webgpu', 'three/tsl', 'three/addons/geometries/ConvexGeometry.js', 'three/addons/math/Halton.js', 'three/addons/tsl/display/BloomNode.js', 'three/addons/tsl/display/GTAONode.js', 'three/addons/tsl/utils/TAAUtils.js', 'three/addons/tsl/utils/traceLinear.js', 'three/addons/utils/Reprojection.js', 'three/examples/jsm/utils/BufferGeometryUtils.js' ];
+export default { ...base, root: new URL('..', import.meta.url).pathname.replaceAll('%20', ' '), cacheDir: 'node_modules/.vite-trees', server: { ...base.server, port: 5184, hmr: false }, optimizeDeps: { include: deps }, plugins: [] };

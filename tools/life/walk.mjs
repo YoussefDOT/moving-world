@@ -1,0 +1,16 @@
+// Film strips of the walker's shadow figure on the real player code, plus a foot slide check: node tools/life/walk.mjs out.png
+import { load, Canvas } from './preview.mjs'; import { Walker } from '../../src/life/walker.js'; import { Body } from '../../src/player/body.js'; import { Gait } from '../../src/player/gait.js'; import { Rig } from '../../src/player/rig.js'; import { Seat } from '../../src/player/seat.js'; import { World } from '../../src/player/colliders.js';
+const out = process.argv[2] ?? 'shots/life_walk.png', m = load('public/world/life/walker.bin'), c = new Canvas(1900, 1560), slope = +(process.argv[3] ?? 0), height = (x, z) => -z * slope + .02 * Math.sin(x * 3) * Math.sin(z * 2);
+const world = new World({ height });
+function strip(row, name, v, { sit, jump, pose, water } = {}) {
+  const body = new Body(world), gait = new Gait(), rig = new Rig(), cam = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0 } }, P = { body, gait, rig, pos: body.p, yaw: 0, speed: 0, seated: false, eyeOffset: 0 }, seat = new Seat(body, rig), u = { time: { value: 0 } };
+  const ctx = { player: P, events: { on() {} }, camera: cam, u, field: { height }, colliders: world, shadow: { lights: [] } }, herd = { begin() {}, add() {}, end() {} }, w = new Walker(ctx, herd, m), wish = { x: 0, z: v ? -1 : 0 }, dt = 1 / 60; body.p.y = height(0, 0); let slip = 0, miss = 0; const last = w.f.map((q) => [...q.p]);
+  const step = (j) => { seat.update(dt); body.update(dt, wish, v, j); if (water) { body.depth = 1.5; body.p.y = -.9; } gait.update(dt, body); const o = rig.update(dt, body, gait); cam.position.x = o.x; cam.position.y = o.y; cam.position.z = o.z; cam.rotation.x = o.pitch; P.yaw = o.yaw; P.speed = body.gspeed; P.seated = seat.active; P.shadowPose = pose ? pose(body) : null; u.time.value += dt; w.update(dt);
+    w.f.forEach((q, i) => { if (!q.air && q.sw < 0 && last[i].st) slip = Math.max(slip, Math.hypot(q.p[0] - last[i][0], q.p[2] - last[i][2])); last[i] = [...q.p]; last[i].st = !q.air && q.sw < 0; const s = i ? 'R' : 'L', I = w.r.i['foot' + s], e = Math.hypot(w.r.P[I * 3] - q.p[0], w.r.P[I * 3 + 2] - q.p[2]); if (!water && !sit && !pose) miss = Math.max(miss, e); }); };
+  for (let i = 0; i < 200; i++) step(false); slip = miss = 0; if (sit) seat.sit(null); for (let i = 0; i < 60; i++) step(false); if (jump) step(true); const n = 10, every = sit || jump ? 5 : Math.max(1, Math.round(60 / (v ? 2.4 : 1) * 2 / n));
+  for (let k = 0; k < n; k++) { for (let i = 0; i < every; i++) step(false); c.draw(m, { yaw: 90, pitch: 3, mats: w.r.mat, at: [body.p.x, height(body.p.x, body.p.z), body.p.z], scale: 118, cx: 95 + k * 190, cy: 235 + row * 258 }); }
+  console.log(`${name}: planted foot moves ${slip.toFixed(4)} m, drawn ankle off by up to ${miss.toFixed(3)} m`);
+}
+strip(0, 'walk 1.7', 1.7); strip(1, 'walk 2.4', 2.4); strip(2, 'jog 3.6', 3.6); strip(3, 'fast 4.5', 4.5); strip(4, 'jump', 2.4, { jump: true }); strip(5, 'sit', 0, { sit: true });
+c.save(out);
+if (process.argv[4]) { const d = new Canvas(1900, 800); Object.assign(c, d); strip(0, 'swim', .8, { water: true }); strip(1, 'climb', 0, { pose: () => ({ state: 'climb' }) }); strip(2, 'slide, then lie', 0, { pose: (b) => ({ state: b._k = 'slide' }) }); c.save(process.argv[4]); }

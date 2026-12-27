@@ -1,0 +1,3 @@
+Hands (hand.bin, tex/hand_a, hand_n, hand_r): made from the MakeHuman body, its rig and its skins, released by the MakeHuman community under CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+Hand and face models and vision_wasm_module_internal: MediaPipe, Copyright The MediaPipe Authors, Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
