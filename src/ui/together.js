@@ -39,7 +39,7 @@ export function createTogether(ctx, { el, go, syncs, resume, isOpen }) {
   dress.addEventListener('pointerenter', stand); dress.addEventListener('focusin', stand); events.on('wrap', (e) => { twin.p.x += e.dx; twin.p.z += e.dz; });
 
   // ---------------------------------------------------------------- while walking: a line of words that goes away by itself, and a small light while your microphone is open
-  const line = el('div', { id: 'words', role: 'status' }), signs = el('div', { id: 'signs' }), words = el('div', { id: 'net' }, line, signs); let hide = 0, hideSigns = 0, tick = 0;
+  const line = el('div', { id: 'notice', role: 'status' }), signs = el('div', { id: 'signs' }), words = el('div', { id: 'net' }, line, signs); let hide = 0, hideSigns = 0, tick = 0;
   const tell = (t, key) => { if (!t) { hide = 0; line.classList.remove('on'); return; } line.replaceChildren(...(key ? [el('kbd', { textContent: key })] : []), document.createTextNode(t)); line.classList.add('on'); hide = key ? 7 : 3.6; };
   let about = ''; events.on('words', (w) => { if (w.text || about === w.id) tell(w.text, w.key); about = w.id; }); events.on('net-join', (e) => { tell(`${e.name} is here`); draw(); }); events.on('net-leave', (e) => { tell(`${e.name} has gone`); draw(); });
   events.on('net-host', (e) => { if (e.me && net.peers.size) tell('You set the pace now'); draw(); syncs.forEach((f) => f()); }); events.on('net-state', (e) => { if (e.why === 'full' || e.why === 'taken' || e.why === 'none') tell(WHY[e.why]); draw(); if (!e.on) V()?.mic?.stop?.(); syncs.forEach((f) => f()); });

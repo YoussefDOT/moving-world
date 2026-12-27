@@ -28,6 +28,8 @@ export async function create(ctx) {
   pause.setAttribute('aria-label', 'Resting'); document.body.append(pause);
   const sync = () => { for (const f of syncs) f(); back.hidden = !loadBack(); };
   const show = () => { if (open) return; open = true; sync(); pause.classList.add('on'); document.body.classList.remove('walking'); player.input.keys.clear(); saver.save(); pause.querySelector('button').focus({ preventScroll: true }); };
+  // without a captured mouse there may be no Esc key either ( tablets ): a small button to rest
+  const rest = el('button', { id: 'rest', type: 'button', textContent: 'II' }); rest.setAttribute('aria-label', 'Rest'); rest.addEventListener('click', () => show()); document.body.append(rest);
   const resume = () => { cam.hide(); withYou.close(); mic.close(); ctx.track?.center(); open = false; pause.classList.remove('on'); document.body.classList.add('walking'); canvas.focus(); player.input.lock(); };
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { cam.hide(); withYou.close(); mic.close(); open = false; pause.classList.remove('on'); document.body.classList.add('walking'); } else if (document.body.classList.contains('walking')) show(); });
   canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas && !document.querySelector('#gate')?.isConnected || flags.dev) player.input.lock(); });
@@ -41,7 +43,7 @@ export async function create(ctx) {
   let still = 0, shown = '', count = 0; const say = (id, key, text) => { if (id === shown) return; shown = id; if (!id) { hint.classList.remove('on'); return; } hint.replaceChildren(el('kbd', { textContent: key }), text); hint.classList.add('on'); learned[id] = (learned[id] ?? 0) + 1; keep(); };
   events.on('sit', () => { learned.sit = 9; keep(); say(''); }); events.on('use', (d) => { learned[d?.id ?? 'use'] = 9; keep(); say(''); });
   return { name: 'ui', mic, saver, resume, show, camera: cam, update(dt) {
-    saver.update(dt); cam.update(dt); withYou.update(dt); mic.update(dt); still = player.speed < .1 && (!player.seated || ctx.net?.moments?.table?.on) ? still + dt : 0; if (!settings.hints || clean || open || cam.busy) { if (shown) say(''); return; }
+    saver.update(dt); cam.update(dt); withYou.update(dt); mic.update(dt); rest.classList.toggle('on', player.input.free && !open && !clean); still = player.speed < .1 && (!player.seated || ctx.net?.moments?.table?.on) ? still + dt : 0; if (!settings.hints || clean || open || cam.busy) { if (shown) say(''); return; }
     const near = still > (ctx.net?.on ? .5 : 1.2) ? ctx.usable?.() : null;                       // set by the player: { id, text } of what E would do here
     if (near && near.id !== 'ground' && (near.id === 'greet' || near.id === 'tea' || (learned[near.id] ?? 0) < (shown === near.id ? 99 : 3))) say(near.id, 'E', near.text); else if (shown) say('');
   } };

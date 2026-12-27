@@ -6,6 +6,7 @@ Voices: levelled, cleaned and given presence before they are sent (`booth` in sr
 Title page: a filmed loop (tools/icons/film.mjs -> gate.webm, first picture gate.avif), one percentage over download and building, changing words (src/pwa/waiting.js). The files of the camera hands (36 MB) are only fetched when unlocked.
 Checked in real browsers on this Mac: two to five people, reload, server gone, no direct line, the built version from link to standing beside each other. Seven people in the full world: about 2 ms more per picture.
 Not checked: two different homes, a real microphone, how voices and the new sounds sound, Windows, more than five real browsers.
+Tablets: browsers there cannot capture the mouse, so the view follows the pointer itself, goes on turning at the edge of the screen, and a dragged finger looks around (`free` in src/player/input.js, tools/player/tablet.mjs). Tried in Chrome without mouse capture, not on a real iPad.
 Known weak spots: legs come up to 4 cm short on stairs and in tight curves (mostly hidden by the robes); a few threads overstretch while swimming, sliding or sitting on a bench; an arm lifted under a closed cloak shows through it for a moment; the hands of a cloaked person pass the cloth without touching it.
 
 ## Phase 2: camera play (built 2026-12-27, second round the same day after the user's first try)
