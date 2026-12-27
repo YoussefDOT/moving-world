@@ -8,11 +8,12 @@ const DUR = { gust: 16, cloudshadow: 40, sunshower: 75, wisp: 22 };
 export function createWeather(ctx, { S, air, zone, mood }) {
   const { u, field } = ctx, W = ctx.weather = { rain: 0, gust: 0, shade: 0, wisp: 0 }, run = new Map(), cloud = { x: 0, z: 0, dx: 0, dz: 0 }; let joined = false, wet = 0, drops = 0;
   const outside = () => zone.kind !== 'house' && zone.kind !== 'tower' && zone.kind !== 'mine' && zone.kind !== 'cave' && !(ctx.water?.eyeOver < 0);
-  function start(id, bearing = 0) {
-    if (run.has(id) || !outside()) return false; const p = u.walker.value, d = ctx.wind?.dir?.() ?? { dx: .8, dz: .6 };
+  function start(id, bearing = 0, told = false) {
+    if (!told && ctx.net?.ready && !ctx.net.host) return false;                      // in company there is one sky, and the host's machine rolls the dice
+    if (run.has(id) || !told && !outside()) return false; const p = u.walker.value, d = ctx.wind?.dir?.() ?? { dx: .8, dz: .6 };
     if (id === 'cloudshadow') { if (mood.shadow < .2) return false; cloud.dx = d.dx; cloud.dz = d.dz; const side = 40 * Math.sign(bearing || 1); cloud.x = p.x - d.dx * 230 - d.dz * side; cloud.z = p.z - d.dz * 230 + d.dx * side; }
     if (id === 'sunshower' && run.has('cloudshadow')) return false;
-    run.set(id, 0); ctx.events?.emit('weather', { id, dur: DUR[id], bearing }); return true;
+    run.set(id, 0); ctx.events?.emit('weather', { id, dur: DUR[id], bearing, told }); return true;
   }
   function update(dt) {
     if (!joined && ctx.life?.on) { joined = true; for (const id in DUR) ctx.life.on(id, (b) => start(id, b)); }
@@ -30,5 +31,5 @@ export function createWeather(ctx, { S, air, zone, mood }) {
     // rings on nearby water
     if (W.rain > .05 && ctx.water?.disturb && ctx.water.wetNear) { drops += dt * 34 * W.rain; while (drops > 1) { drops -= 1; const a = Math.random() * 6.2832, r = 1 + 9 * Math.sqrt(Math.random()), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (field.water(x, z)) ctx.water.disturb(x, z, .05, .012); } }
   }
-  return { start, update, state: W };
+  ctx.startWeather = start; return { start, update, state: W };
 }

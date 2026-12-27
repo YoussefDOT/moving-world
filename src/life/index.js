@@ -1,4 +1,4 @@
-// Everything that is alive, and the walker's own shadow. Small numbers, real behaviour, never in your face.
+// Everything that is alive, and the walker's own shadow when there is no src/people. Small numbers, real behaviour, never in your face.
 //   ctx.life.start( id )        make a delight happen now: deer hare heron kingfisher fishrings geese swifts seeds bee butterfly fireflies lapleaf thread woodpecker
 //   ctx.life.on( id, fn )       answer a delight that belongs to somebody else ( cloudshadow sunshower wisp gust: src/sky/weather.js ). fn( bearing ) -> false if it cannot happen now
 //   ctx.weather                 rain and gust as they are now: birds stop singing and feeding, butterflies sit, bees go home
@@ -14,7 +14,7 @@ export async function create(ctx) {
   const D = Object.fromEntries(await Promise.all(FILES.map(async (n) => [n, parse(await ctx.assets.bin(`/world/life/${n}.bin`))]))), root = new Group(); root.name = 'life'; root.userData.mirror = true; ctx.scene.add(root);
   const env = new Env(ctx), flock = new Flock(ctx, root), H = (n, max, o) => flock.herd(n, D[n], max, o), feather = { fur: .10, furScale: 130, stretch: .5 }, bug = { thin: .9, wake: .05 };
   const A = {}, threads = new Threads(3600); root.add(threads.mesh);
-  A.walker = new Walker(ctx, H('walker', 1, { shadowOnly: true, mirror: true }), D.walker);
+  if (!ctx.people) A.walker = new Walker(ctx, H('walker', 1, { shadowOnly: true, mirror: true }), D.walker);   // with src/people your shadow wears your clothes
   A.deer = new Deer(env, H('deer', 4, { mirror: true, fur: .20, furScale: 85, stretch: .3 }), D.deer); A.hare = new Hare(env, H('hare', 1, { fur: .26, furScale: 170, wake: .34 }), D.hare); A.hedgehog = new Hedgehog(env, H('hedgehog', 1, { fur: .15, furScale: 300 }), D.hedgehog);
   A.finches = new Finches(env, H('songbird', 6, { ...feather, wake: .14 }), D.songbird); A.swallows = new Swallows(env, H('swallow', 7, { mirror: true, ...feather, wake: .2 }), D.swallow, 'swallow', 7); A.swifts = new Swallows(env, H('swift', 9, { mirror: true, ...feather, wake: .24 }), D.swift, 'swift', 9); A.kite = new RedKite(env, H('kite', 1, { mirror: true, ...feather, furScale: 30, thin: .6 }), D.kite);
   A.geese = new Geese(env, H('goose', 17, { ...feather, furScale: 30, cast: false }), D.goose); A.gulls = new Gulls(env, H('gull', 4, { mirror: true, ...feather, furScale: 40, thin: .6 }), D.gull); A.heron = new Heron(env, H('heron', 1, { mirror: true, ...feather, furScale: 30 }), D.heron); A.kingfisher = new Kingfisher(env, H('kingfisher', 1, { ...feather, wake: .2 }), D.kingfisher);

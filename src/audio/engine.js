@@ -7,15 +7,17 @@
 //   bed, water, tree, fauna -> shelter lowpass + gain (indoors) -> world;   inside, foot -> world
 //   wetIn -> convolver A / B (crossfaded by space) -> world -> 32 Hz highpass -> dive lowpass x2 (head under water) -+
 //   falls and rivers also leak through on their own (1.2 kHz lowpass): under water they are the only far thing left
+//   other people: their steps -> bus.inside through voices of their own ( crew 1 ), what they say ( voice.js ) -> vox and voxWet, past the nature fader: nature can bow and fall silent, a friend does not
 //   underwater bed -> under ------------------------------------------------------------------------------------------+-> voice EQ -> master -> limiter -> trim
 import { SOUNDS, LOOPS } from './catalog.js'; import { InlineBaker } from './baker.js';
 export const SR = 48000, WORLD = 4096;
 const { max, min, sqrt, log10, abs } = Math, clamp = (x, a, b) => min(b, max(a, x)), g10 = x => 10 ** (x / 20), rnd = (a, b) => a + Math.random() * (b - a), QUIET = 1e-5;
 export const near = (p, q, S = WORLD) => p + S * Math.round((q - p) / S);                           // image of p closest to q on the torus
+export const len = (x, y, z = 0) => sqrt(x * x + y * y + z * z);                                     // Math.hypot makes an array at every call: not in anything that runs per frame
 export const airLP = d => clamp(4300 * (max(d, 1) * 1.5 / 100) ** -.6, 650, 20000);              // Hz, ISO 9613-1 fit, distance exaggerated x1.5
 // extra metres of path over the worst terrain bump between two points, 0 = line of sight
-export function ridge(ax, ay, az, bx, by, bz, heightAt) { const D = Math.hypot(bx - ax, by - ay, bz - az) || 1; let best = 0;
-  for (let k = 1; k < 12; k++) { const t = k / 12, h = heightAt(ax + (bx - ax) * t, az + (bz - az) * t) + .3 - (ay + (by - ay) * t); if (h > 0) best = max(best, Math.hypot(D * t, h) + Math.hypot(D * (1 - t), h) - D); }
+export function ridge(ax, ay, az, bx, by, bz, heightAt) { const D = len(bx - ax, by - ay, bz - az) || 1; let best = 0;
+  for (let k = 1; k < 12; k++) { const t = k / 12, h = heightAt(ax + (bx - ax) * t, az + (bz - az) * t) + .3 - (ay + (by - ay) * t); if (h > 0) best = max(best, len(D * t, h) + len(D * (1 - t), h) - D); }
   return best; }
 // Loudness of leaves and grass against wind speed, 0 dB at 3 m/s, the ordinary wind of this world. The measured law (20 chi log10 U) below that, 60 % of it above:
 // a true storm law would bury everything else, and no camera microphone keeps up with it either.
@@ -26,7 +28,7 @@ const GAITS = [{ pace: 1.15, weight: .88 }, { pace: 1.65, weight: 1.2 }, { pace:
 export class NatureAudio {
   // world: { heightAt(x, z), wind(x, z, t, out) -> out {u, dx, dz} }
   constructor(world, { baker = new InlineBaker(), size = WORLD, hrtf = 10, pan = 16 } = {}) {
-    this.w = world; this.baker = baker; this.S = size; this.nH = hrtf; this.nP = pan; this.ctx = null; this.running = false; this.buf = new Map(); this.voices = []; this.emitters = []; this.beds = []; this.cand = [];
+    this.w = world; this.baker = baker; this.S = size; this.nH = hrtf; this.nP = pan; this.ctx = null; this.running = false; this.company = null; this.duck = 0; this.buf = new Map(); this.voices = []; this.emitters = []; this.beds = []; this.cand = [];
     this.L = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, ux: 0, uy: 1, uz: 0, rx: 1, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0 }; this.W = { u: 0, dx: 1, dz: 0 };
     this.vol = 1; this.muted = false; this.fadeIn = true; this.wetK = .3; this.space = null; this.wantSpace = null; this.dive = 0; this.shelter = 0; this.frame = 0; this.tLoops = 9; this.nearN = 0; this.keepAlive = false; this.speakers = false; this.narrating = false; this.stats = { shots: 0, dropped: 0, loops: 0, near: 0 }; this.lastVar = new Map(); this.usedAt = new Map(); this.tTrim = 0; this.failed = new Set();
   }
@@ -47,24 +49,26 @@ export class NatureAudio {
     const c = this.ctx = context ?? new AudioContext({ sampleRate: SR, latencyHint: 'balanced' }), G = v => { const g = c.createGain(); g.gain.value = v; return g; }, F = (type, f, Q, gain = 0) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; b.gain.value = gain; b.frequency.automationRate = 'k-rate'; return b; };
     const L = c.listener; for (const k of ['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ']) if (L[k]) L[k].automationRate = 'k-rate';   // the listener itself never moves: directions are turned into head space here. k-rate keeps Chrome's panners off their sample-accurate path (10x cheaper)
     this.bus = { bed: G(1), water: G(1), tree: G(1), fauna: G(1), inside: G(1), foot: G(1) }; this.world = G(1.15); this.wetIn = G(1);
-    this.shLP = F('lowpass', 20000, .5); this.shG = G(1); for (const k of ['bed', 'water', 'tree', 'fauna']) this.bus[k].connect(this.shLP); this.shLP.connect(this.shG); this.shG.connect(this.world); this.bus.inside.connect(this.world); this.bus.foot.connect(this.world);
+    this.shLP = F('lowpass', 20000, .5); this.shG = G(1); for (const k of ['bed', 'water', 'tree', 'fauna']) this.bus[k].connect(this.shLP); this.duckG = G(1); this.shLP.connect(this.shG); this.shG.connect(this.duckG); this.duckG.connect(this.world); this.vox = G(1.15); this.voxWet = G(1); this.voxWet.connect(this.wetIn); this.bus.inside.connect(this.world); this.bus.foot.connect(this.world);
     this.rev = [0, 1].map(() => { const v = c.createConvolver(), g = G(0); v.normalize = false; this.wetIn.connect(v); v.connect(g); g.connect(this.world); return { v, g, free: 0 }; }); this.ri = 0;
     const hp = F('highpass', 32, .7); this.d1 = F('lowpass', 20000, .6); this.d2 = F('lowpass', 20000, .7); this.dG = G(1); this.under = G(0); this.leakLP = F('lowpass', 1200, .5); this.leak = G(0); this.bus.water.connect(this.leakLP); this.leakLP.connect(this.leak); this.eq = F('peaking', 2500, .6, 0); this.master = G(0);
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = .002; lim.release.value = .12; const trim = G(.821);     // Chrome adds +1.71 dB of hidden make-up gain at these settings, measured
-    this.world.connect(hp); hp.connect(this.d1); this.d1.connect(this.d2); this.d2.connect(this.dG); this.dG.connect(this.eq); this.under.connect(this.eq); this.leak.connect(this.eq); this.eq.connect(this.master); this.master.connect(lim); lim.connect(trim); trim.connect(c.destination); this.out = trim;
+    this.world.connect(hp); this.vox.connect(hp); hp.connect(this.d1); this.d1.connect(this.d2); this.d2.connect(this.dG); this.dG.connect(this.eq); this.under.connect(this.eq); this.leak.connect(this.eq); this.eq.connect(this.master); this.master.connect(lim); lim.connect(trim); trim.connect(c.destination); this.out = trim;
     for (let i = 0; i < this.nH; i++) this.voices.push(this.voice('HRTF', i)); for (let i = 0; i < this.nP; i++) this.voices.push(this.voice('pan', this.nH + i));
     this.applyVolume(1.2); this.applyNarration(); if (c.state === 'running') this.running = true;
     if (c.addEventListener && !context) { c.addEventListener('statechange', () => { this.running = c.state === 'running'; if (c.state === 'interrupted' || (c.state === 'suspended' && !this.sleeping && !document.hidden)) c.resume().catch(() => {}); });
-      this.onVis = () => { clearTimeout(this.sus); if (document.hidden && !this.keepAlive) { this.sleeping = true; this.master.gain.setTargetAtTime(0, c.currentTime, .15); this.sus = setTimeout(() => c.suspend(), 1200); } else { this.sleeping = false; c.resume().catch(() => {}); this.applyVolume(.5); } }; document.addEventListener('visibilitychange', this.onVis); }
+      this.onVis = () => { clearTimeout(this.sus); if (document.hidden && !this.keepAlive && this.company?.()) { this.aside = true; this.world.gain.setTargetAtTime(0, c.currentTime, .25); if (this.sleeping) { this.sleeping = false; c.resume().catch(() => {}); this.applyVolume(.3); } } else if (document.hidden && !this.keepAlive) { this.sleeping = true; this.master.gain.setTargetAtTime(0, c.currentTime, .15); this.sus = setTimeout(() => c.suspend(), 1200); } else { this.sleeping = false; if (this.aside) { this.aside = false; this.world.gain.setTargetAtTime(1.15, c.currentTime, .5); } c.resume().catch(() => {}); this.applyVolume(.5); } }; document.addEventListener('visibilitychange', this.onVis); }
     return c;
   }
   resume() { if (!this.ctx) return; if (this.ctx.state !== 'running') this.ctx.resume?.().catch(() => {}); }
+  // a few voices that only other people use, so that eight walkers never take the birds away and a loud wood never swallows a friend's steps
+  hire(n = 12) { if (!this.ctx || this.crewed) return; this.crewed = true; const from = this.voices.length; for (let i = 0; i < n; i++) { const v = this.voice(this.speakers ? 'pan' : 'HRTF', from + i); v.crew = 1; this.voices.push(v); } }
   voice(kind, i) { const c = this.ctx, lp = c.createBiquadFilter(), g = c.createGain(), s = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .5; lp.frequency.automationRate = 'k-rate'; g.gain.value = 0; s.gain.value = 0; let p;
     if (kind === 'HRTF') { p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 0; for (const k of ['positionX', 'positionY', 'positionZ', 'orientationX', 'orientationY', 'orientationZ']) p[k].automationRate = 'k-rate'; } else p = c.createStereoPanner();
-    lp.connect(g); g.connect(p); lp.connect(s); s.connect(this.wetIn); return { i, kind, lp, g, p, s, bus: null, src: null, em: null, shot: null, until: 0, born: 0, occ: 0, level: -99, px: 9, py: 9, pz: 9, lg: -1, ls: -1, lf: -1 }; }
+    lp.connect(g); g.connect(p); lp.connect(s); s.connect(this.wetIn); return { i, kind, lp, g, p, s, bus: null, src: null, em: null, shot: null, until: 0, born: 0, occ: 0, level: -99, px: 9, py: 9, pz: 9, lg: -1, ls: -1, lf: -1, crew: 0 }; }
   route(v, bus) { if (v.bus !== bus) { v.p.disconnect(); v.p.connect(this.bus[bus] ?? this.bus.fauna); v.bus = bus; } }
   // a silent voice of the wanted kind, else any silent one, else (one-shots only) the quietest shot is cut short
-  free(kind, steal) { const t = this.ctx.currentTime; let any = null, weak = null; for (const v of this.voices) { if (!v.em && !v.shot && v.until <= t) { if (v.kind === kind) return v; any ??= v; } else if (v.shot && (!weak || v.level < weak.level)) weak = v; }
+  free(kind, steal, crew = 0) { const t = this.ctx.currentTime; let any = null, weak = null; for (const v of this.voices) { if (v.crew !== crew) continue; if (!v.em && !v.shot && v.until <= t) { if (v.kind === kind) return v; any ??= v; } else if (v.shot && (!weak || v.level < weak.level)) weak = v; }
     if (any) return any; if (steal !== undefined && weak && weak.level < steal - 6) { this.release(weak, .05); this.stats.dropped++; } return null; }
   release(v, tau = .25) { const t = this.ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.s.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tau); v.s.gain.setTargetAtTime(0, t, tau); v.lg = v.ls = -1; const s = v.src; if (s) { s.onended = () => { s.disconnect(); }; try { s.stop(t + tau * 6); } catch {} } v.src = null; if (v.em) { v.em.v = null; v.em = null; } v.shot = null; v.until = t + tau * 6 + .05; v.level = -99; }
 
@@ -89,7 +93,7 @@ export class NatureAudio {
 
   // ---------------------------------------------------------------- one-shots
   // Play a baked buffer at a place. e as in place() plus { bus, model, rate, delay, vx, vy, vz }. Returns its length in s, 0 if it could not play.
-  shot(e, buffer) { if (!buffer || !this.running) return 0; const v = this.free(this.speakers ? 'pan' : e.model ?? 'pan', e.lufs); if (!v) { this.stats.dropped++; return 0; }
+  shot(e, buffer) { if (!buffer || !this.running) return 0; const v = this.free(this.speakers ? 'pan' : e.model ?? 'pan', e.at ?? e.lufs, e.crew); if (!v) { this.stats.dropped++; return 0; }
     const c = this.ctx, t = c.currentTime + .015 + (e.delay ?? 0), s = c.createBufferSource(); s.buffer = buffer; s.playbackRate.value = e.rate ?? 1; this.route(v, e.bus ?? 'fauna'); v.occ = this.occlusion(e); v.shot = e; v.src = s; v.born = t; v.em = null; this.place(v, e, 0, true); s.connect(v.lp); s.start(t); const len = buffer.duration / (e.rate ?? 1); v.until = t + len + .05;
     s.onended = () => { s.disconnect(); if (v.src === s) { v.src = null; v.shot = null; } }; this.stats.shots++; return len; }
   variant(name, S, opts, prio = 2) { const K = S.keep ?? 2, tag = opts ? ':' + (opts.tag ?? JSON.stringify(opts)) : '', base = name + tag; let i = Math.random() * K | 0; if (K > 1 && i === this.lastVar.get(base)) i = (i + 1) % K; const key = `x:${base}:${i}`; let b = this.get(key, prio, S.fn, S.arg ?? name, (i + 1) * 97 + 13, opts);
@@ -101,10 +105,12 @@ export class NatureAudio {
   nearShot(b, gain, pan, when, rate, wet, bus) { if (this.nearN > 22) { this.stats.dropped++; return 0; } const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; p.pan.value = pan; w.gain.value = wet * this.wetK; s.connect(g); g.connect(p); p.connect(this.bus[bus] ?? this.bus.foot); g.connect(w); w.connect(this.wetIn);
     this.nearN++; s.onended = () => { this.nearN--; s.disconnect(); g.disconnect(); p.disconnect(); w.disconnect(); }; s.start(max(c.currentTime, when)); this.stats.near++; return b.duration / rate; }
   // Footsteps: eight takes per surface and gait; each take is replaced after use, so no step is ever heard twice.
-  footstep(surface, foot, { pace = 1, lufs = -27, when = 0, gain = 1, wet = .2 } = {}) { if (!this.running) return 0; const run = pace > 1.4 ? 1 : pace < 1 ? 2 : 0, K = 8, base = `st:${surface}:${run}`, o = GAITS[run]; let i = Math.random() * K | 0; if (i === this.lastVar.get(base)) i = (i + 1) % K; let b = this.get(`${base}:${i}`, 0, 'step', surface, i * 97 + 13, o);
-    if (!b) for (let q = 1, k; q <= K && !b; q++) { k = (i + q) % K; if (k === this.lastVar.get(base) && q < K) continue; if (b = this.peek(`${base}:${k}`)) i = k; }
-    if (!b) { b = this.lastSurf ? this.peek(`st:${this.lastSurf}:0:0`) : null; if (!b) return 0; } else { this.lastSurf = surface; this.lastVar.set(base, i); this.usedAt.set(base, this.ctx.currentTime); this.refresh(`${base}:${i}`, 'step', surface, o); }
+  footstep(surface, foot, { pace = 1, lufs = -27, when = 0, gain = 1, wet = .2 } = {}) { if (!this.running) return 0; const b = this.stepTake(surface, pace > 1.4 ? 1 : pace < 1 ? 2 : 0); if (!b) return 0;
     return this.nearShot(b, g10(lufs + 23 + rnd(-1.5, 1.5)) * gain, clamp(foot * .16, -1, 1), when, rnd(.96, 1.04), wet, 'foot'); }
+  // run: 0 walk, 1 run, 2 stroll. fresh = how often a used take is replaced: always for your own feet, now and then for other people's
+  stepTake(surface, run, fresh = 1) { const K = 8, base = `st:${surface}:${run}`, o = GAITS[run]; let i = Math.random() * K | 0; if (i === this.lastVar.get(base)) i = (i + 1) % K; let b = this.get(`${base}:${i}`, 0, 'step', surface, i * 97 + 13, o);
+    if (!b) for (let q = 1, k; q <= K && !b; q++) { k = (i + q) % K; if (k === this.lastVar.get(base) && q < K) continue; if (b = this.peek(`${base}:${k}`)) i = k; }
+    if (!b) return this.lastSurf ? this.peek(`st:${this.lastSurf}:0:0`) : null; this.lastSurf = surface; this.lastVar.set(base, i); this.usedAt.set(base, this.ctx.currentTime); if (fresh >= 1 || Math.random() < fresh) this.refresh(`${base}:${i}`, 'step', surface, o); return b; }
   // Takes of a ground, plant or gesture nobody has met for three minutes are let go; they are baked again in milliseconds when needed. Keeps memory near 100 MB.
   trim() { const t = this.ctx.currentTime; for (const [base, at] of this.usedAt) { if (t - at < 180) continue; for (let i = 0; i < 16; i++) { const b = this.buf.get(`${base}:${i}`); if (b && !b.then) this.buf.delete(`${base}:${i}`); } this.usedAt.delete(base); } }
   warmSteps(surface, prio = 3) { for (let i = 0; i < 4; i++) this.get(`st:${surface}:0:${i}`, prio, 'step', surface, i * 97 + 13, GAITS[0]); }
@@ -139,6 +145,9 @@ export class NatureAudio {
   setDive(k) { k = clamp(k, 0, 1); if (abs(k - this.dive) < .01 && k !== 0 && k !== 1 || k === this.dive) return; const t = this.ctx.currentTime, down = k > this.dive, tau = down ? .10 : .2; this.dive = k; const f = 20000 * (650 / 20000) ** k, S = (p, v, T = tau) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, T); };
     S(this.d2.frequency, min(20000, f * 1.3)); if (down || k > .02) S(this.d1.frequency, f); else { S(this.d1.frequency, 6000); this.d1.frequency.setTargetAtTime(20000, t + .7, .55); } S(this.dG.gain, g10(-14 * k)); S(this.under.gain, k, .3); S(this.leak.gain, .5 * k, .25);
     const dry = 1 - k; S(this.bus.tree.gain, dry); S(this.bus.bed.gain, dry); this.applyNarration(); }
+
+  // Nature bows a little while somebody close by speaks: k 0..1, 3.5 dB at most, slower back than down
+  setDuck(k) { if (!this.duckG || abs(k - this.duck) < .03 && (k > 0 || this.duck === 0)) return; const down = k > this.duck; this.duck = k; this.duckG.gain.setTargetAtTime(g10(-3.5 * k), this.ctx.currentTime, down ? .22 : .9); }
 
   // ---------------------------------------------------------------- level
   applyVolume(tau = .12) { if (!this.ctx) return; const v = this.muted ? 0 : this.vol, g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v <= .001 ? 0 : (v / .85) ** 1.7, t + (tau > 1 ? .05 : 0), tau); if (v <= .001) g.setValueAtTime(0, t + tau * 9); }      // .85 on the slider = the calibrated -28 LUFS

@@ -42,6 +42,7 @@ export const BEDS = {
   rainGrass: r => { const o = livingLoop(N19, f => bell(f, 4300, .8) * hp(f, 800) * lp(f, 9500, 4), r, { edges: [2100, 4300, 6700], depth: .22, fmin: .08, fmax: .9 }), c = new Float32Array(N19); grains(c, { rate: 2400, f0: 1700, f1: 7600, Q: 1.2, pow: 2.8 }, r); return mixIn(scaleRMS(c, .1), scaleRMS(o, .1), .55); },
   rainWater: r => { const o = water(r, N19, { rate: 1500, rmin: .00042, rmax: .0019, gamma: 1.2, alpha: .5, beta: 3, xi: .06, rise: .5 }, -15, .22), c = new Float32Array(N19); grains(c, { rate: 900, f0: 2300, f1: 7800, Q: 1.3, pow: 3 }, r); return mixIn(o, scaleRMS(c, .1), .4); },
   rainHood: r => rainHood(r, N20),
+  kettle:   r => { const o = water(r, N19, { rate: 460, rmin: .0026, rmax: .0098, gamma: .8, alpha: .5, beta: 3, xi: .12, rise: .6 }, -13, .4, f => hp(f, 160) / (1 + (f / 500) ** 1.8) * lp(f, 3600, 3)); return o; },     // a small kettle kept at the boil
   // ---- insects, fire
   cicada:   r => cicada(r, N19),
   meadowBuzz: r => meadowBuzz(r, N20),

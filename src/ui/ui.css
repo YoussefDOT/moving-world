@@ -16,6 +16,7 @@
 #pause legend { padding: 0; margin-bottom: .5rem; color: #ffffff9e; font-size: .9375rem; }
 #pause .row { display: grid; grid-template-columns: 9.5rem 1fr 3rem; align-items: center; min-height: 2.35rem; gap: .75rem; }
 #pause .row output { text-align: right; color: #ffffff9e; font-variant-numeric: tabular-nums; font-size: .9375rem; }
+#pause .row.theirs { opacity: .5; }
 #pause .seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #ffffff3d; border-radius: 9px; overflow: hidden; margin-bottom: .6rem; }
 #pause .seg button { text-align: center; padding: .55rem .2rem; font-size: .9375rem; color: #ffffffc7; }
 #pause .seg button[aria-pressed="true"] { background: #fff; color: #11161a; }

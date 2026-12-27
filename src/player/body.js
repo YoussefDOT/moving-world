@@ -146,7 +146,7 @@ export class Body {
 	flank( c, x, z ) { const W = this.world, o = this._o, e = .12; let gx = 0, gz = 0; for ( let k = 0; k < 8; k ++ ) { const dx = Math.cos( k * Math.PI / 4 ), dz = Math.sin( k * Math.PI / 4 ), y = Math.max( W.top( c, x + dx * e, z + dz * e ), W.top( c, x + dx * .4, z + dz * .4 ) ); if ( y > this.p.y ) { gx -= dx * Math.min( 2, y - this.p.y ); gz -= dz * Math.min( 2, y - this.p.y ); } } const l = Math.hypot( gx, gz ); if ( l < 1e-4 ) { const v = Math.hypot( this.v.x, this.v.z ) || 1; o.x = - this.v.x / v; o.z = - this.v.z / v; } else { o.x = gx / l; o.z = gz / l; } return o; }
 	// ---------------------------------------------------------------- climb onto or over what we lean on
 	tryClimb( ux, uz ) {
-		const { p, world: W, _w: w, act: A } = this; if ( w.c?.door || this._moving || w.on && this.grounded && w.bot > this.p.y + .7 && w.top - w.bot > .6 || this.calm && this._push < 1.6 && w.top - p.y > .75 || this.grounded && ! this.swimming && this.head < 3.6 && this._push < .95 && w.top - p.y > .5 ) return false;
+		const { p, world: W, _w: w, act: A } = this; if ( w.c?.door || w.c?.person || this._moving || w.on && this.grounded && w.bot > this.p.y + .7 && w.top - w.bot > .6 || this.calm && this._push < 1.6 && w.top - p.y > .75 || this.grounded && ! this.swimming && this.head < 3.6 && this._push < .95 && w.top - p.y > .5 ) return false;
 		// under a roof nobody hops onto the table for bumping into it: that takes a second of meaning it
 		// ( the thick underside of a wall above is no hold, the edge of a dock is )
 		const y = p.y, air = ! this.grounded; let dx = ux, dz = uz; if ( w.on ) { const i = ux * w.nx + uz * w.nz; if ( i > - .8 ) { dx = - w.nx; dz = - w.nz; } }

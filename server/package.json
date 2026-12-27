@@ -1,0 +1,12 @@
+{
+  "name": "moving-world-rooms",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Introduces walkers to each other. Movement and voices then go directly between their browsers.",
+  "scripts": {
+    "dev": "node node_modules/wrangler/bin/wrangler.js dev --port 8787",
+    "deploy": "node node_modules/wrangler/bin/wrangler.js deploy"
+  },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

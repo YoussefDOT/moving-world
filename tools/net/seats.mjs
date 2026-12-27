@@ -1,0 +1,4 @@
+// Which seats have room for a second person: node tools/net/seats.mjs    About 15 s
+import { launch, sleep } from '../cdp.mjs'; import { lock } from '../lock.mjs'; await lock(); const b = await launch({ port: 9910, w: 480, h: 270 });
+await b.goto(`http://localhost:5195/?dev&full&at=-12,238,0&only=player,sky,terrain,water,places,net,ui`); for (let i = 0; i < 400 && !(await b.eval('globalThis.__ready').catch(() => 0)); i++) await sleep(150);
+console.log(await b.eval(`(()=>{const c=__mw.ctx,W=c.colliders,out=[];for(const L of [c.seats,W.seats])for(const q of L??[]){const C=Math.cos(q.yaw),n=Math.sin(q.yaw),r=[];W.focus(q.x,q.z);for(const o of [0,.45,-.45,.55,-.55,.62,-.62]){const f=W.support(q.x+C*o,q.z-n*o,q.y+.25,W.pr);r.push((f.y-q.y).toFixed(2))}out.push([L===c.seats?'seat':'world',q.id??q.text??'-',q.moving?'moving':'',q.y.toFixed(1),...r].join('  '))}return out.join('\\n')})()`)); b.close(); process.exit(0);

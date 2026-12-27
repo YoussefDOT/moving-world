@@ -1,5 +1,13 @@
 # Where Moving World stands (2026-12-27)
 
+## Phase 3: walking together (built and put online 2026-12-27)
+Rooms, invite links, movement, collisions, proximity voice, four outfits with live cloth, five things to do together. How it works, how to go online and how to test: docs/MULTIPLAYER.md. The camera hands are locked behind a dev password.
+Voices: levelled, cleaned and given presence before they are sent (`booth` in src/audio/voice.js), 64 kbit/s, again evened out at the listener. Made-up microphones from -57 to -9 dB arrive within half a dB. Mute with T, note at the bottom, names of who speaks at the lower left, the wrap over the mouth moves with the voice, microphone test in the menu (src/ui/mic.js) plays back what friends hear.
+Title page: a filmed loop (tools/icons/film.mjs -> gate.webm, first picture gate.avif), one percentage over download and building, changing words (src/pwa/waiting.js). The files of the camera hands (36 MB) are only fetched when unlocked.
+Checked in real browsers on this Mac: two to five people, reload, server gone, no direct line, the built version from link to standing beside each other. Seven people in the full world: about 2 ms more per picture.
+Not checked: two different homes, a real microphone, how voices and the new sounds sound, Windows, more than five real browsers.
+Known weak spots: legs come up to 4 cm short on stairs and in tight curves (mostly hidden by the robes); a few threads overstretch while swimming, sliding or sitting on a bench; an arm lifted under a closed cloak shows through it for a moment; the hands of a cloaked person pass the cloth without touching it.
+
 ## Phase 2: camera play (built 2026-12-27, second round the same day after the user's first try)
 Title page "Walk with your hands", or Esc, "Use your camera". Overview in docs/ARCHITECTURE.md, last section.
 The user said: a solid base, but the head is too fast and inverted, the hands are late and snappy, the head is sometimes taken for a hand, the hands need a more realistic skin.

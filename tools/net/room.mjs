@@ -1,0 +1,19 @@
+// The room server, spoken to directly: node tools/net/room.mjs   ( needs `npm run dev` in server/ ). About 12 s.
+const URL_ = process.env.ROOMS ?? 'ws://localhost:8787', ME = process.env.ORIGIN ?? 'http://localhost:5173', abc = 'abcdefghjkmnpqrstuvwxyz23456789', word = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => abc[b % abc.length]).join(''), SLOW = /^wss/.test(process.env.ROOMS ?? '') ? 4 : 1, sleep = (ms) => new Promise((r) => setTimeout(r, ms < 1000 ? ms * SLOW : ms));   // over the internet an answer takes 60 to 150 ms
+let bad = 0; const ok = (name, x, more = '') => { if (!x) bad++; console.log(x ? 'ok  ' : 'BAD ', name, more); };
+async function person(room, id = word(8), key = word(20)) {
+  const ws = new WebSocket(`${URL_}/room/${room}?id=${id}&key=${key}`, { headers: { Origin: ME } }); ws.binaryType = 'arraybuffer'; const p = { id, key, ws, got: [], bin: [], closed: 0 };
+  ws.onmessage = (e) => { if (typeof e.data === 'string') { if (e.data !== 'pong') p.got.push(JSON.parse(e.data)); else p.pong = true; } else p.bin.push(new Uint8Array(e.data)); }; ws.onclose = (e) => { p.closed = e.code; }; await new Promise((r) => { ws.onopen = r; ws.onerror = r; }); for (let i = 0; i < 100 && !p.got.length; i++) await sleep(30); await sleep(150); return p;
+}
+const last = (p, k) => p.got.filter((m) => m[k] !== undefined).at(-1);
+await Promise.all([
+  (async () => { const room = word(12), a = await person(room), b = await person(room), c = await person(room);
+    ok('first one is host', last(a, 'hi').hi.host === a.id && last(c, 'hi').hi.host === a.id); ok('others are told', a.got.filter((m) => m.join).length === 2 && last(c, 'hi').hi.people.length === 2);
+    b.ws.send(JSON.stringify({ to: a.id, sdp: 'x' })); c.ws.send(new Uint8Array([0, 7, 8, 9])); a.ws.send('ping'); await sleep(150);
+    ok('note reaches one person only', last(a, 'sdp')?.from === b.id && !last(c, 'sdp')); ok('packet carries its sender', a.bin.length === 1 && a.bin[0][0] === 2 && a.bin[0][3] === 9 && !b.bin.length); ok('pulse', a.pong);
+    const a2 = await person(room, a.id, a.key); ok('a gap keeps the place', last(a2, 'hi').hi.host === a.id && last(a2, 'hi').hi.slot === 0 && !b.got.some((m) => m.left)); const thief = await person(room, b.id, word(20)); ok('nobody takes an id over', thief.got[0]?.taken && b.closed === 0);
+    a2.ws.close(); await sleep(400); ok('a broken line is not a goodbye', !last(b, 'left')); const a3 = await person(room, a.id, a.key); ok('and coming back is coming home', last(a3, 'hi').hi.host === a.id && last(a3, 'hi').hi.slot === 0 && last(a3, 'hi').hi.people.length === 2); a3.ws.send('{"bye":1}'); await sleep(250); ok('host leaves, the next one takes over', last(b, 'left')?.left === a.id && last(b, 'left').host === b.id); const d = await person(room); ok('free slot is used again', last(d, 'hi').hi.slot === 0 && last(d, 'hi').hi.host === b.id); b.ws.close(); await sleep(10200); ok('who does not come back is gone after a while', last(c, 'left')?.left === b.id && last(c, 'left').host === c.id, JSON.stringify(last(c, 'left'))); for (const p of [c, d]) p.ws.close(); })(),
+  (async () => { const room = word(12), l = []; for (let i = 0; i < 9; i++) l.push(await person(room)); ok('eight fit, the ninth is told', last(l[7], 'hi').hi.slot === 7 && l[8].got[0]?.full); for (const p of l) p.ws.close(); })(),
+  (async () => { const http = URL_.replace('ws', 'http'), H = (o) => ({ headers: { Origin: o } }); ok('strangers are refused', (await fetch(http + '/ice', H('https://example.com'))).status === 403); ok('own page is not', (await fetch(http + '/ice', H('https://youssefdot.github.io'))).status === 200); const r = await (await fetch(http + '/ice', H(ME))).json(); ok('address finder', r.iceServers[0].urls[0].startsWith('stun:')); ok('odd room name', (await fetch(http + '/room/a%20b', H(ME))).status === 404); })(),
+]);
+console.log(bad ? `${bad} BAD` : 'all good'); process.exit(bad ? 1 : 0);

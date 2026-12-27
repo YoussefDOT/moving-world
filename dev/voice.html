@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Voice bench, Moving World</title>
+<style>
+:root { color-scheme: light dark; --bg: #f4f3ee; --fg: #23261f; --dim: #6a6e62; --line: #d6d5cb; --card: #fbfaf6; --on: #4d6b3c; --onfg: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171a16; --fg: #e4e5dc; --dim: #969b8c; --line: #31352d; --card: #1e221c; --on: #8fae78; --onfg: #14170f; } }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; } main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; } h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; } p { margin: 4px 0 12px; max-width: 72ch; } .dim { color: var(--dim); }
+button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 11px; cursor: pointer; } button[aria-pressed=true], button.go { background: var(--on); color: var(--onfg); border-color: var(--on); } button:focus-visible, input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0; } label { display: inline-flex; gap: 8px; align-items: center; } .two { display: grid; grid-template-columns: minmax(280px, 480px) 1fr; gap: 24px; } @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+canvas { width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 8px; background: var(--card); touch-action: none; cursor: crosshair; } meter { width: 160px; } pre { white-space: pre-wrap; font-size: 13px; }
+</style>
+</head>
+<body><main>
+<h1>Voice bench</h1>
+<p class="dim">Somebody talks nonsense at the dot, you stand in the middle and look up the page. Drag the dot, press the buttons, use headphones. The numbers were checked by machine. Nobody has listened yet.</p>
+<div class="two">
+  <canvas id="map" width="960" height="960" aria-label="Map: drag the speaker"></canvas>
+  <div>
+    <div class="row"><button class="go" id="start">Start sound</button><span id="info" class="dim">off</span></div>
+    <div class="row"><button data-k="call">Calls out</button><button data-k="away">Faces away</button><button data-k="under">Head under water</button><button data-k="door">Door open</button><button data-k="speakers">I use loudspeakers</button><button data-k="nature">Nature on</button></div>
+    <div class="row"><label>Turn your head <input type="range" id="yaw" min="-180" max="180" value="0"></label><label>Map shows <input type="range" id="zoom" min="12" max="260" value="24"></label></div>
+    <p class="dim">The square is a house with a door to the south. The dark band in the east is a steep rock wall 120 m away: zoom out and let the speaker call. The ring in the west is a hill.</p>
+    <h2>Things people do together</h2><div class="row" id="shared"></div>
+    <h2>Steps of somebody walking past</h2><div class="row"><button data-walk="grass">Grass</button><button data-walk="gravel">Gravel</button><button data-walk="wood">Boards</button><button data-walk="shallows">Water</button></div>
+    <h2>Your microphone</h2><div class="row"><button id="mic">Start the microphone</button><button id="mute">Mute</button><meter id="me" max="1"></meter><span id="micState" class="dim">off</span></div>
+    <p class="dim">Echo check: start the microphone, stay quiet and let the speaker talk through your loudspeakers. The meter should stay near zero: Chrome takes out what it plays itself.</p>
+  </div>
+</div>
+</main><script type="module" src="./voice.js"></script></body></html>

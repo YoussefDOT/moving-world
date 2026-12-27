@@ -6,10 +6,12 @@ import { u } from '../core/uniforms.js';
 const N = 256, C = .0625;
 export class Trail {
   constructor() {
+    this.crowd = uniform(0);                                                                         // 0 = alone: then the part for other people costs nothing
     const attr = this.attr = new StorageBufferAttribute(new Uint32Array(N * N * 2), 2), buf = storage(attr, 'uvec2', N * N); this.read = storage(attr, 'uvec2', N * N).toReadOnly();
     // what the map held one frame ago: a stem that is being pressed down moves, and its motion vector must say so
     const old = new StorageBufferAttribute(new Uint32Array(N * N * 2), 2), keep = storage(old, 'uvec2', N * N); this.readOld = storage(old, 'uvec2', N * N).toReadOnly();
     this.dt = uniform(0); this.feet = uniformArray([new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0)], 'vec4'); this.go = uniform(new Vector4(0, 0, 0, 0));   // go: walk direction xz, body press 0..1, seated 0..1
+    this.folk = uniformArray(Array.from({ length: 4 }, () => new Vector4()), 'vec4'); this.tread = uniformArray(Array.from({ length: 6 }, () => new Vector4()), 'vec4'); this.treadT = [0, 0, 0, 0, 0, 0]; this.treadN = 0;   // other people close by ( src/net ): folk xz, z = legs brush, w = seated; tread = where a foot of theirs has just come down
     this.linger = uniform(1); this.hands = uniformArray([new Vector4(), new Vector4()], 'vec4'); this.handsOld = uniformArray([new Vector4(), new Vector4()], 'vec4');   // hands of the camera player ( src/track/touch.js ): xyz, w = 0..1 there
     this.pass = Fn(() => {
       const ij = ivec2(int(instanceIndex.bitAnd(uint(N - 1))), int(instanceIndex.shiftRight(uint(8)))), c0 = ivec2(floor(u.walker.xz.div(C))).sub(N / 2).toVar();
@@ -23,6 +25,10 @@ export class Trail {
       const d = p.sub(u.walker.xz).toVar(), l = length(d).max(1e-3).toVar(), a = smoothstep(.14, .50, l).oneMinus().mul(this.go.z).toVar();       // shins and legs brush a softer lane
       lean.assign(mix(lean, d.div(l).mul(.45).add(this.go.xy.mul(.5)), a.mul(.55))); flat.assign(max(flat, a.mul(.78)));
       const s = smoothstep(.30, .62, l).oneMinus().mul(this.go.w); flat.assign(max(flat, s)); lean.assign(mix(lean, d.div(l).mul(1.1), s.mul(.3)));
+      If(this.crowd.greaterThan(0), () => {
+        for (let i = 0; i < 6; i++) { const f = this.tread.element(i), d = p.sub(f.xy).toVar(), l = length(d).max(1e-3).toVar(), a = smoothstep(.07, .20, l).oneMinus().mul(f.z).toVar(); lean.assign(mix(lean, d.div(l).mul(.9), a)); flat.assign(max(flat, a)); }
+        for (let i = 0; i < 4; i++) { const f = this.folk.element(i), d = p.sub(f.xy).toVar(), l = length(d).max(1e-3).toVar(), a = smoothstep(.14, .50, l).oneMinus().mul(f.z).toVar(), s = smoothstep(.30, .62, l).oneMinus().mul(f.w).toVar(); lean.assign(mix(lean, d.div(l).mul(.7), a.mul(.55))); flat.assign(max(flat, max(a.mul(.78), s))); lean.assign(mix(lean, d.div(l).mul(1.1), s.mul(.3))); }
+      });
       e.assign(uvec2(packSnorm2x16(lean.div(1.5).clamp(-1, 1)), tag.bitOr(uint(flat.clamp(0, 1).mul(65535)).shiftLeft(uint(16)))));
     })().compute(N * N).setName('Trail');
     this.used = [0, 0]; this.last = new Vector4(); this._n = 0;
@@ -44,5 +50,8 @@ export class Trail {
     const v = Math.hypot(b.v.x, b.v.z), g = this.go.value; if (v > .1) { g.x = b.v.x / v; g.y = b.v.z / v; } g.z = b.grounded === false ? 0 : Math.min(1, v / .5); g.w += ((p.seated ? 1 : 0) - g.w) * Math.min(1, dt * 2);
     for (let i = 0; i < 2; i++) if (s[i] > 0 && --s[i] === 0) this.feet.array[i].z = 0;
   }
+  // others: people near the walker, nearest first ( subjects of src/net )
+  company(list, n) { this.crowd.value = n; for (let i = 0; i < 4; i++) { const f = this.folk.array[i], s = i < n ? list[i] : null; if (s) f.set(s.p.x, s.p.z, s.state === 'air' || s.state === 'swim' ? 0 : Math.min(1, s.speed / .5), s.state === 'sit' && !s.bench || s.state === 'lie' ? 1 : 0); else f.set(0, 0, 0, 0); } for (let i = 0; i < 6; i++) if (this.treadT[i] > 0 && --this.treadT[i] === 0) this.tread.array[i].z = 0; }
+  trod(x, z) { const i = this.treadN = (this.treadN + 1) % 6; this.tread.array[i].set(x, z, .85, 0); this.treadT[i] = 8; }
   step(e, ctx) { const y = ctx.player.yaw ?? 0, side = e.foot ? 1 : -1, f = this.feet.array[e.foot & 1], g = this.go.value; f.set(e.x + Math.cos(y) * .1 * side + g.x * .22, e.z - Math.sin(y) * .1 * side + g.y * .22, .85, 0); this.used[e.foot & 1] = 8; }
 }

@@ -16,12 +16,12 @@ export async function create({ canvas, spawn, firstBench = spawn, onProgress = (
   sun.color.setRGB(9, 7.8, 6.3); ctx.hemi = new HemisphereLight(0xffffff, 0xffffff, 1); ctx.hemi.color.setRGB(.9, 1.25, 1.7); ctx.hemi.groundColor.setRGB(.35, .36, .22); scene.add(ctx.hemi);
   onProgress(.02, 'land');
   await loadWorld(ctx);
-  const list = MODULES.filter((m) => (m.stub ? flags.stub : wants(m.name)) && !(flags.stub && m.world)); const failed = [];
-  for (const [i, m] of list.entries()) {
+  const list = MODULES.filter((m) => (!m.when || m.when()) && (m.stub ? flags.stub : wants(m.name)) && !(flags.stub && m.world)); const failed = []; const weigh = (m) => ({ trees: 9, places: 8, water: 3, people: 2.5, terrain: 1.8, audio: 1 })[m.name] ?? .5, whole = list.reduce((a, m) => a + weigh(m), 0); let built = 0;   // how long each part takes, so that the bar runs evenly
+  for (const m of list) {
     const t = performance.now();
     try { const mod = await (await m.load()).create(ctx); if (mod) { mod.name ??= m.name; ctx.modules[mod.name] = mod; } } catch (e) { failed.push(m.name); console.error(`module ${m.name} failed`, e); if (m.required) throw e; }
     if (flags.dev) console.log(`module ${m.name} ${(performance.now() - t).toFixed(0)}ms`);
-    onProgress(.05 + .75 * (i + 1) / list.length, m.name);
+    built += weigh(m); onProgress(.04 + .38 * built / whole, m.name); await new Promise((r) => setTimeout(r));
   }
   if (ctx.eyeLift) ctx.player.eyeOffset = ctx.eyeLift;
   if (!ctx.modules.sky) { // plain dome until the sky module is present
@@ -44,12 +44,12 @@ export async function create({ canvas, spawn, firstBench = spawn, onProgress = (
     const s = ctx.stats; s.frames++; s.dt = dt; s.cpu += (performance.now() - t0 - s.cpu) * .1; gov.frame(ts, clock.per);
   }
   // Warm-up: compile everything behind the loading screen, then let shadows, history and streaming settle.
-  onProgress(.85, 'light'); const culled = []; scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+  onProgress(.42, 'light', { to: .86, secs: 3.2 }); const culled = []; scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
   try { await pipe.scenePass.compileAsync(renderer); } catch (e) { console.warn('compileAsync', e); }
-  let ft = performance.now(); for (let i = 0; i < 14; i++) { frame(ft += 16.7); await new Promise((r) => requestAnimationFrame(r)); if (i === 4) for (const o of culled) o.frustumCulled = true; onProgress(.85 + .15 * (i + 1) / 14, 'light'); }
+  let ft = performance.now(); for (let i = 0; i < 14; i++) { frame(ft += 16.7); await new Promise((r) => requestAnimationFrame(r)); if (i === 4) for (const o of culled) o.frustumCulled = true; onProgress(.86 + .14 * (i + 1) / 14, 'light'); }
   // Left alone and not being played (no mouse capture, no auto-walk, no input for 25 s): a few frames a second, so the game never hogs the machine.
   let lastInput = performance.now(), lastFrame = 0; const touch = () => { lastInput = performance.now(); }; for (const e of ['mousemove', 'keydown', 'pointerdown', 'wheel', 'focus']) addEventListener(e, touch, { passive: true });
-  const resting = (ts) => !flags.full && document.pointerLockElement !== canvas && !player.drift.on && !ctx.track?.awake && performance.now() - lastInput > 25000 && !(navigator.getGamepads?.().some((g) => g)) && ts - lastFrame < 240;
+  const resting = (ts) => !flags.full && document.pointerLockElement !== canvas && !player.drift.on && !ctx.track?.awake && !ctx.net?.on && performance.now() - lastInput > 25000 && !(navigator.getGamepads?.().some((g) => g)) && ts - lastFrame < 240;
   const loop = (ts) => { if (resting(ts)) return; lastFrame = ts; frame(ts); };
   return { ctx, failed, frame, start() { renderer.setAnimationLoop(loop); }, stop() { renderer.setAnimationLoop(null); } };
 }

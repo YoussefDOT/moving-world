@@ -1,4 +1,4 @@
-import { BASE } from '../core/paths.js';
+import { BASE } from '../core/paths.js'; import { settings } from '../core/settings.js';
 const CACHE = 'mw-world', MANIFEST = BASE + 'world-manifest.json';
 const sleep = (ms, signal) => new Promise((ok, no) => {
   const t = setTimeout(ok, ms);
@@ -20,11 +20,12 @@ export async function readWorldManifest() {
 }
 
 /** Resumable: finished files are kept, a half-written file is never stored. */
-export async function downloadWorld({ onProgress = () => {}, signal, concurrency = 6, group } = {}) {
+export async function downloadWorld({ onProgress = () => {}, signal, concurrency = 10, group } = {}) {
   const manifest = await readWorldManifest();
   const cache = await caches.open(CACHE);
   const have = new Set((await cache.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }));
-  const want = manifest.assets.filter((a) => !group || a.group === group);
+  // the camera hands are behind the dev password: whoever has not opened that door does not have to fetch them ( 35 MB )
+  const hands = (u) => /\/world\/(track\/|tex\/hand_)/.test(u), want = manifest.assets.filter((a) => (!group || a.group === group) && (settings.dev || !hands(a.url)));
   const total = want.reduce((s, a) => s + a.bytes, 0);
   const queue = want.filter((a) => !have.has(a.url)).sort((a, b) => b.bytes - a.bytes);  // big first: no long tail
   let done = total - queue.reduce((s, a) => s + a.bytes, 0);

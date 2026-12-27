@@ -1,0 +1,8 @@
+// Film strips of the bare skeleton ( capsules ) on the real player code: node tools/people/strip.mjs out.png walk stop jog turn ground bench jump lie climb swim slide crouch gestures...
+import { Canvas } from '../life/preview.mjs'; import { Pose } from '../../src/people/pose.js'; import { CAPS, capsules } from '../../src/people/caps.js'; import { Actor } from './actor.js'; import { World } from '../../src/player/colliders.js'; import { applyPace } from './pace.js';
+applyPace(2.4); const out = process.argv[2] ?? 'shots/people/strip.png', names = process.argv.slice(3), N = 12, W = 160, H = 250, c = new Canvas(N * W, names.length * H);
+import { drawCaps } from './drawcaps.mjs';
+import { SCENES } from './scenes.js';
+names.forEach((name, row) => { const S = SCENES[name]; if (!S) { console.log('no scene', name); return; } let height = S.height ?? (() => 0); const world = new World({ height }); S.build?.(world); const a = new Actor(world, 'a', undefined, () => .5), pose = new Pose(world), dt = 1 / 60; a.place(0, 0, 0); S.start?.(a); let t = 0; const T = S.time ?? 2, from = S.from ?? 0; let next = 0;
+  while (next < N) { S.step?.(a, t, dt); const s = a.update(dt); pose.clock = t; pose.update(dt, s, t); if (t >= from + next * T / N - 1e-6) { const cp = capsules(pose.k, new Float64Array(CAPS.length * 8)); drawCaps(c, cp, { yaw: S.yaw ?? 90, pitch: S.pitch ?? 4, at: [s.p.x, S.fix ? 0 : world.height(s.p.x, s.p.z), s.p.z], scale: 105, cx: W * (next + .5), cy: H * (row + 1) - (S.lift ?? 28) }); next++; } t += dt; if (t > 60) break; } console.log(name, 'done at', t.toFixed(2)); });
+c.save(out);

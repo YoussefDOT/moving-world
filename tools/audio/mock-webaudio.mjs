@@ -6,11 +6,14 @@ export class MockContext {
   node(kind, params = {}) { const c = this, n = { kind, out: new Set(), connect(d) { if (!d) throw new Error('connect to nothing from ' + kind); n.out.add(d); if (n.tracked && n.out.size === 1) c.nodes++; return d; }, disconnect() { if (n.tracked && n.out.size) c.nodes--; n.out.clear(); }, tracked: kind !== 'destination' }; for (const [k, v] of Object.entries(params)) n[k] = c.param(v, kind + '.' + k); return n; }
   createGain() { return this.node('gain', { gain: 1 }); } createBiquadFilter() { return this.node('biquad', { frequency: 350, Q: 1, gain: 0, detune: 0 }); } createStereoPanner() { return this.node('stereo', { pan: 0 }); } createConvolver() { return this.node('convolver'); } createChannelMerger() { return this.node('merger'); } createDynamicsCompressor() { return this.node('comp', { threshold: 0, ratio: 1, knee: 0, attack: 0, release: 0 }); }
   createPanner() { return this.node('panner', { positionX: 0, positionY: 0, positionZ: 0, orientationX: 0, orientationY: 0, orientationZ: 0 }); }
+  createDelay() { return this.node('delay', { delayTime: 0 }); } createMediaStreamSource(m) { return this.node('stream'); } audioWorklet = { addModule: () => Promise.resolve() };
   createBuffer(ch, n, sr) { if (!(n > 0)) throw new Error('empty buffer'); return { numberOfChannels: ch, length: n, sampleRate: sr, duration: n / sr, data: [], copyToChannel(d, i) { this.data[i] = d; } }; }
   createBufferSource() { const c = this, s = this.node('source', { playbackRate: 1 }); s.buffer = null; s.loop = false; s.onended = null; s.end = Infinity; s.start = (t = 0) => { if (!s.buffer) throw new Error('source without buffer'); if (s.started) throw new Error('started twice'); s.started = true; s.t0 = Math.max(t, c.t); c.sources.add(s); c.peakSources = Math.max(c.peakSources, c.sources.size); if (!s.loop) s.end = s.t0 + s.buffer.duration / s.playbackRate.value; }; s.stop = (t = 0) => { if (!s.started) throw new Error('stop before start'); s.end = Math.min(s.end, Math.max(t, c.t)); }; return s; }
   advance(dt) { this.t += dt; for (const s of this.sources) if (s.end <= this.t) { this.sources.delete(s); s.onended?.(); } }
   addEventListener() {} resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
 }
+// The voice desk in Node: takes connections, says nothing
+export class MockDesk { constructor(c) { const n = c.node('desk'); n.port = { postMessage() {}, onmessage: null }; n.tracked = false; return n; } }
 // A baker that returns silence of a plausible length at once, for long simulations where only the bookkeeping matters.
 const LEN = { bed: 11, phrase: 2.5, step: .8, foley: .8, ir: 1.5 };
 export class FakeBaker { constructor() { this.waiting = 0; this.log = new Map(); } ask(fn, args) { this.log.set(fn, (this.log.get(fn) ?? 0) + 1); const len = fn === 'phrase' && /Cricket/.test(args[0]) ? .17 : LEN[fn]; return Promise.resolve([{ length: len * 48000 }]); } stop() {} }

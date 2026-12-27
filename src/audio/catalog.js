@@ -2,7 +2,7 @@
 // lufs = loudness (loudest 100 ms for hits, average for beds) at `ref` metres. p: 1 = point (6 dB per doubling), .5 = line.
 // wet = how much of it goes to the reverb. near = belongs to the body: not placed in space, only panned.
 import { FOLEY } from './foley.js'; import { SPECIES } from './fauna.js'; import { SURF } from './steps.js'; import { BEDS } from './beds.js';
-const bird = (lufs, o) => ({ fn: 'phrase', lufs, ref: 8, p: .85, wet: .5, bus: 'fauna', model: 'HRTF', ...o }), near = (lufs, o) => ({ fn: 'foley', lufs, near: true, wet: .12, bus: 'foot', keep: 3, ...o }), at = (lufs, ref, o) => ({ fn: 'foley', lufs, ref, wet: .4, bus: 'fauna', keep: 2, ...o });
+const bird = (lufs, o) => ({ fn: 'phrase', lufs, ref: 8, p: .85, wet: .5, bus: 'fauna', model: 'HRTF', ...o }), near = (lufs, o) => ({ fn: 'foley', lufs, near: true, wet: .12, bus: 'foot', keep: 3, ...o }), at = (lufs, ref, o) => ({ fn: 'foley', lufs, ref, wet: .4, bus: 'fauna', keep: 2, ...o }), hand = (lufs, ref, o) => at(lufs, ref, { wet: .35, bus: 'inside', model: 'HRTF', keep: 4, shared: true, ...o });
 export const SOUNDS = {
   // body in water
   wadeKnee: near(-26, { keep: 10 }), wadeWaist: near(-27, { keep: 7 }), stroke: near(-25, { keep: 4 }), tread: near(-30, { keep: 4 }), plunge: near(-17, { keep: 2, wet: .25 }), splashSmall: near(-23, { wet: .2 }), surface: near(-22, { keep: 2 }), runoff: near(-31, { keep: 2 }), squelch: near(-37, { keep: 4 }),
@@ -12,6 +12,9 @@ export const SOUNDS = {
   sitGrass: near(-31, { keep: 2 }), sitWood: near(-30, { keep: 2 }), landSoft: near(-24, { keep: 3 }), slide: near(-27, { keep: 3 }), scree: near(-25, { keep: 3, wet: .25 }), twig: near(-30, { keep: 3 }),
   // things in the world
   plop: at(-31, 3, { bus: 'water', keep: 4 }), drip: at(-30, 3, { bus: 'inside', wet: .8, model: 'HRTF', keep: 6 }), pebble: at(-32, 3, { keep: 3 }), doorCreak: at(-30, 2.5), latch: at(-28, 2), doorShut: at(-26, 3), jettyCreak: at(-35, 3, { keep: 4, bus: 'water' }), ropeCreak: at(-38, 3, { keep: 3, bus: 'water' }), branchCreak: at(-35, 8, { keep: 3, wet: .5 }),
+  // shared moments: placed like everything other people do ( others.js ), also when they are your own hands
+  micOn: near(-31, { wet: .04, keep: 1 }), micOff: near(-31, { wet: .04, keep: 1 }),
+  stoneThrow: hand(-35, 1.5), stoneSkip: hand(-29, 3, { keep: 6 }), stonePlop: hand(-29, 3), teaPour: hand(-36, 1, { keep: 2 }), glassClink: hand(-32, 1, { wet: .25 }), glassSet: hand(-36, 1), kettle: hand(-39, 1.2, { keep: 2 }), handClasp: hand(-32, 1.2), clothGesture: hand(-37, 1.5, { keep: 6, wet: .15 }),
   flush: at(-28, 8, { keep: 3, model: 'HRTF' }), wingsFar: at(-38, 8, { model: 'HRTF' }),
 };
 for (const n of FOLEY) SOUNDS[n] ??= at(-32, 4);
@@ -21,6 +24,7 @@ for (const n of Object.keys(SURF)) SOUNDS['step:' + n] = { fn: 'step', arg: n, l
 // Loops for emitter(name, pos, opts)
 export const LOOPS = {
   seep: { lufs: -40, ref: 2 }, trickle: { lufs: -37, ref: 2 }, brook: { lufs: -31, ref: 3 }, stream: { lufs: -28, ref: 4 }, rapids: { lufs: -25, ref: 5 }, fall: { lufs: -24, ref: 5 }, lapping: { lufs: -32, ref: 3, p: .5 }, leafDrip: { lufs: -38, ref: 4 },
+  kettle: { lufs: -39, ref: 1.2, bus: 'inside', wet: .25 },
   fire: { lufs: -30, ref: 2.5, bus: 'fauna', wet: .3 }, hollowWind: { lufs: -36, ref: 10, p: .8, wind: 2.2, bus: 'tree', wet: .5 }, midges: { lufs: -50, ref: 2, bus: 'fauna' }, cicada: { lufs: -36, ref: 10, bus: 'fauna' }, meadowBuzz: { lufs: -44, ref: 6, bus: 'fauna' },
   rainLeaf: { lufs: -34, ref: 8, p: .6, wet: .3, bus: 'tree' }, rainWater: { lufs: -35, ref: 4, p: .6, wet: .3, bus: 'water' }, rainGrass: { lufs: -37, ref: 6, p: .6, bus: 'tree' }, rainHood: { lufs: -38, ref: 1, bus: 'foot' },
   birch: { lufs: -32, ref: 8, p: .6, wind: 1.8, bus: 'tree' }, aspen: { lufs: -34, ref: 8, p: .6, wind: 2.3, bus: 'tree' }, oak: { lufs: -31, ref: 8, p: .6, wind: 1.8, bus: 'tree' }, pine: { lufs: -32, ref: 8, p: .6, wind: 1.8, bus: 'tree', strouhal: true }, spruce: { lufs: -35, ref: 8, p: .6, wind: 1.5, bus: 'tree', strouhal: true },
@@ -28,7 +32,7 @@ export const LOOPS = {
 };
 for (const n of Object.keys(BEDS)) LOOPS[n] ??= { lufs: -36, ref: 5 };
 // other names people may reasonably ask for
-export const ALIAS = { splash: 'splashSmall', bigSplash: 'plunge', door: 'doorCreak', doorOpen: 'doorCreak', doorClose: 'doorShut', bird: 'flush', birdFlush: 'flush', wings: 'flush', frogPlop: 'plop', pebblePlop: 'plop', stone: 'pebble', creak: 'branchCreak', woodCreak: 'jettyCreak', waterfall: 'fall', river: 'stream', campfire: 'fire', leaves: 'oak', wind: 'hollowWind', frog: 'pondFrog', cricket: 'fieldCricket', owl: 'tawnyOwl', kite: 'redKite', bee: 'bumblebee', bush: 'brushLeaves', splashdown: 'plunge' };
+export const ALIAS = { skip: 'stoneSkip', clink: 'glassClink', pour: 'teaPour', handshake: 'handClasp', splash: 'splashSmall', bigSplash: 'plunge', door: 'doorCreak', doorOpen: 'doorCreak', doorClose: 'doorShut', bird: 'flush', birdFlush: 'flush', wings: 'flush', frogPlop: 'plop', pebblePlop: 'plop', stone: 'pebble', creak: 'branchCreak', woodCreak: 'jettyCreak', waterfall: 'fall', river: 'stream', campfire: 'fire', leaves: 'oak', wind: 'hollowWind', frog: 'pondFrog', cricket: 'fieldCricket', owl: 'tawnyOwl', kite: 'redKite', bee: 'bumblebee', bush: 'brushLeaves', splashdown: 'plunge' };
 export const nameOf = n => SOUNDS[n] || LOOPS[n] ? n : ALIAS[n] ?? null;
 
 // ---------------------------------------------------------------- ground names -> step recipe

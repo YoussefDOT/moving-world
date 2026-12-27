@@ -1,0 +1,3 @@
+// Dev server of the voice bench: own port and dependency cache.   node node_modules/vite/bin/vite.js --config dev/voice.vite.config.js      then open http://localhost:5197/dev/voice.html
+import base from '../vite.config.js'; import { fileURLToPath } from 'node:url';
+export default { ...base, root: fileURLToPath(new URL('..', import.meta.url)), cacheDir: 'node_modules/.vite-voice', optimizeDeps: { noDiscovery: true, include: [] }, server: { ...base.server, port: 5197, hmr: false, watch: { ignored: ['**/public/**', '**/shots/**', '**/docs/**', '**/assets-src/**', '**/server/**', '**/src/{sky,water,places,flora,life,render,people,net,ui}/**'] } }, plugins: [] };

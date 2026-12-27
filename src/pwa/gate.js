@@ -109,7 +109,7 @@ export async function boot() {
   bc.onmessage = ({ data }) => { if (data === 'app-hello' && facts.mode === 'tab' && !facts.entered) set({ handedOff: true, appAlive: true }); };
 
   window.launchQueue?.setConsumer(({ targetURL }) => { if (targetURL) dispatchEvent(new CustomEvent('mw-launch', { detail: new URL(targetURL) })); });
-  if (SOURCE) history.replaceState(history.state, '', location.pathname);   // read ?spawn=1 before calling boot()
+  if (SOURCE) history.replaceState(history.state, '', location.pathname + location.hash);   // read ?spawn=1 before calling boot()
 
   // Never let detection hold the page: 400 ms cap
   await Promise.race([Promise.all([readInstalled(), readAppAlive()]), new Promise((r) => setTimeout(r, 400))]);

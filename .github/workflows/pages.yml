@@ -27,6 +27,7 @@ jobs:
         env:
           BASE_PATH: /moving-world/
           SITE_ORIGIN: https://youssefdot.github.io
+          VITE_ROOMS: ${{ vars.ROOMS_URL }}   # wss://... address of the room server ( server/ ). Empty: the game works, walking together is not offered
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

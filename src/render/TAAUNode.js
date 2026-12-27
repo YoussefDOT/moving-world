@@ -1,6 +1,6 @@
 // Copy of three 0.188 examples/jsm/tsl/display/TAAUNode.js (MIT) with a reactive mask in the beauty alpha.
-import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
-import { max, float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
+import { HalfFloatType, Vector2, Vector4, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
+import { max, float, Fn, If, texture, uniform, uniformArray, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
@@ -137,7 +137,7 @@ class TAAUNode extends Node {
 		this.currentFrameWeight = 0.025;
 
 		// Moving World: live controls. Weight of the newest frame while the picture moves, and how tightly history is clipped (standing still, moving)
-		this.moveWeight = uniform( 0.13 ); this.gammaStill = uniform( 1 ); this.gammaMove = uniform( 0.75 ); this.relax = uniform( 0.3 );   // relax: widen the reconstruction kernel where the newest frame carries the picture, or thin things show a speckled grid
+		this.moveWeight = uniform( 0.13 ); this.gammaStill = uniform( 1 ); this.gammaMove = uniform( 0.75 ); this.relax = uniform( 0.3 ); this.letGo = uniform( 1 ); this.near = uniformArray( Array.from( { length: 8 }, () => new Vector4() ), 'vec4' ); this.nearCount = uniform( 0 );   // near: where people are in the picture ( src/people ): middle xy and one over the half sizes zw, all in uv   // relax: widen the reconstruction kernel where the newest frame carries the picture, or thin things show a speckled grid
 
 		/**
 		 * The jitter index selects the current camera offset value.
@@ -500,6 +500,7 @@ class TAAUNode extends Node {
 			let centerColor, sampleMin, sampleMax;
 			const sumColor = vec4( 0 ).toVar();
 			const sumWeight = float( 0 ).toVar();
+			const softColor = vec4( 0 ).toVar(), softWeight = float( 0 ).toVar();      // Moving World: the same samples once more, evenly spread: every pixel gets a share, whatever the grid of this frame
 			const moment1 = vec4( 0 ).toVar();
 			const moment2 = vec4( 0 ).toVar();
 
@@ -546,6 +547,7 @@ class TAAUNode extends Node {
 
 				sumColor.addAssign( c.mul( w ) );
 				sumWeight.addAssign( w );
+				const flat = pIn.sub( tapCenter ), sw = flat.dot( flat ).mul( - 1.6 ).exp(); softColor.addAssign( c.mul( sw ) ); softWeight.addAssign( sw );
 
 				moment1.addAssign( c );
 				moment2.addAssign( c.pow2() );
@@ -599,7 +601,13 @@ class TAAUNode extends Node {
 			// Moving World: beauty alpha is a reactive mask (1 = normal, lower = animated surface such as water)
 			const reactive = centerColor.a.oneMinus().saturate().toConst();
 			const lock = canLock.select( thinFeature, float( 0 ) ).mul( reactive.mul( 8 ).saturate().oneMinus() ).mul( movedPx.smoothstep( 0.15, 1.2 ).oneMinus() );   // no unclamped history while the camera moves: it smears grass
-			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
+			// The lock is there for things thinner than a pixel. What was here before may also have been somebody who has walked on, or their shadow: a colour that none of the samples around shows any more is gone.
+			// Then the pixel starts afresh from evenly spread samples. Waiting for the grid of the next frames to reach it would leave dark speckles behind people
+			const wasLuma = luminance( historyColor.rgb ).toConst(), lowLuma = luminance( sampleMin.rgb ), highLuma = luminance( sampleMax.rgb );
+			const crowd = float( 0 ).toVar(); If( this.nearCount.greaterThan( 0 ), () => { for ( let i = 0; i < 8; i ++ ) { const n = this.near.element( i ), e = uvNode.sub( n.xy ).mul( n.zw ); crowd.assign( crowd.max( e.dot( e ).smoothstep( 0.7, 1 ).oneMinus().mul( n.z.greaterThan( 0 ).select( float( 1 ), float( 0 ) ) ) ) ); } } );     // only there: anywhere else the lock keeps twigs and grass from flickering
+			const gone = wasLuma.smoothstep( lowLuma.mul( 0.72 ), lowLuma.mul( 0.95 ) ).mul( wasLuma.smoothstep( highLuma.mul( 1.05 ), highLuma.mul( 1.3 ) ).oneMinus() ).oneMinus().mul( this.letGo ).mul( crowd ).mul( reactive.mul( 8 ).saturate().oneMinus() ).toConst();
+			const newColor = mix( currentColor, softColor.div( softWeight.max( 1e-5 ) ), gone.max( hasValidHistory.select( float( 0 ), this.letGo.mul( crowd ) ) ) );
+			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock.mul( gone.oneMinus() ) );
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
 
@@ -608,7 +616,7 @@ class TAAUNode extends Node {
 			const currentWeight = sampleWeight.mul( mix( float( this.currentFrameWeight ), this.moveWeight, moving ) ).toVar();
 			currentWeight.assign( hasValidHistory.select( max( currentWeight.add( motionFactor ), reactive ).saturate(), 1 ) );
 
-			return flickerReduction( currentColor, lockedHistoryColor, currentWeight );
+			return flickerReduction( newColor, lockedHistoryColor, currentWeight.max( gone ) );
 
 		} );
 

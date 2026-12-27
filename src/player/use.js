@@ -24,7 +24,7 @@ export function createUse( ctx, player ) {
 	return {
 		look, subject,
 		// for the small hint: { id, text } of what E would do here
-		usable() { if ( seat.active ) { OUT.id = 'stand'; OUT.text = 'stand up'; return OUT; } if ( b.swimming || b.act.on || b.lie || ! b.grounded ) { const r = look(); if ( ! r.thing ) return null; } const r = look(); if ( r.thing ) { OUT.id = r.thing.id ?? 'use'; OUT.text = typeof r.thing.text === 'function' ? r.thing.text( player ) : r.thing.text ?? 'use'; return OUT; } if ( r.seat ) { OUT.id = 'sit'; OUT.text = r.seat.text ?? 'sit down'; return OUT; } OUT.id = 'ground'; OUT.text = 'sit down here'; return OUT; },
+		usable() { if ( seat.active ) { const t = seat.state === 'seated' && look().thing; if ( t?.seated ) { OUT.id = t.id ?? 'use'; OUT.text = typeof t.text === 'function' ? t.text( player ) : t.text; return OUT; } OUT.id = 'stand'; OUT.text = 'stand up'; return OUT; } if ( b.swimming || b.act.on || b.lie || ! b.grounded ) { const r = look(); if ( ! r.thing ) return null; } const r = look(); if ( r.thing ) { OUT.id = r.thing.id ?? 'use'; OUT.text = typeof r.thing.text === 'function' ? r.thing.text( player ) : r.thing.text ?? 'use'; return OUT; } if ( r.seat ) { OUT.id = 'sit'; OUT.text = r.seat.text ?? 'sit down'; return OUT; } OUT.id = 'ground'; OUT.text = 'sit down here'; return OUT; },
 		act() {
 			if ( seat.active ) { const r = look(); if ( seat.state === 'seated' && r.thing?.seated ) { r.thing.use( player ); ctx.events.emit( 'use', r.thing ); return; } seat.rise(); return; }
 			const r = look(); if ( r.thing ) { r.thing.use?.( player ); ctx.events.emit( 'use', r.thing ); return; }

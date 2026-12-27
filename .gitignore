@@ -5,3 +5,6 @@ dist
 shots
 assets-src
 build/places/vite-cache
+
+.wrangler
+server/.dev.vars

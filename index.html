@@ -16,12 +16,15 @@
 <div id="hud"></div>
 <main id="gate" data-view="BLANK">
   <img class="still" src="/icons/gate.avif" alt="" fetchpriority="high" decoding="async">
+  <video class="still film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
   <div class="col" role="group" aria-live="polite">
     <h1>Moving World</h1>
     <p data-line></p>
+    <input data-name type="text" maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false" hidden>
     <button data-main type="button"></button>
     <a data-open href="?source=tab" target="_blank" rel="noopener">Open in app</a>
     <div class="bar" role="progressbar" aria-label="Loading the world" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <span data-num aria-hidden="true" hidden></span>
     <button data-cam type="button" hidden>Walk with your hands</button>
     <button data-quiet type="button">continue in website</button>
   </div>

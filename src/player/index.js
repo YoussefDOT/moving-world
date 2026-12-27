@@ -13,10 +13,11 @@ export async function create(ctx) {
   const drift = new Drift(world, field, body, rig), jump = { dx: 0, dz: 0 };
   const due = { x: 0, z: 0, y: undefined, yaw: 0, off: 0, t: 0, first: false, at: { x: 0, z: 0 } };
   function place(x, z, yaw = 0, pitch = 0, y) { seat.state = 'none'; seat.live = null; body.frozen = false; body.place(x, z, y); due.x = x; due.z = z; due.y = y; due.yaw = yaw; due.at.x = body.p.x; due.at.z = body.p.z; due.off = y === undefined ? 0 : Math.hypot(body.p.x - x, body.p.z - z) + Math.abs(body.p.y - y); due.t = 1.5; rig.reset(); rig.yawT = yaw; rig.yaw.set(yaw); rig.pitchT = pitch; rig.pitch.set(pitch); gait.env.set(0); gait.moving = gait.stopping = false; if (drift.on) { drift.on = false; drift.on = true; } }
+  // guide: { step( dt, looked ) -> { x, z, speed } or null, stop() }: walking beside somebody ( src/net/moments.js )
   // swim: water parts read .active .sigma .phase .under .events. sitOn( seat ) for swings and boats. ride: same thing, the seat keeps moving when seat.live is true
   const player = { body, gait, rig, input, seat, drift, world, swim, place, pos: body.p, yaw: 0, speed: 0, submerged: 0, seated: false, swimming: false, eyeOffset: 0, sitOn(s) { if (seat.active) seat.rise(); else seat.sit(s); }, shadowPose: new ShadowPose() };
   ctx.player = player; const s = ctx.spawn; place(s.x, s.z, s.yaw, s.pitch, s.y); due.first = true; due.t = 1e3;
-  const use = player.use = createUse(ctx, player), doors = createDoors(ctx, player), brush = player.brush = new Brush(ctx, player); ctx.usable = () => use.usable();
+  const use = player.use = createUse(ctx, player), doors = createDoors(ctx, player), brush = player.brush = new Brush(ctx, player); player.doors = doors.list; ctx.usable = () => use.usable();
   // events are shared objects: read them at once, do not keep them
   const stepEv = { foot: 0, power: 0, kind: 'step', surface: 'grass', depth: 0, x: 0, y: 0, z: 0 }, landEv = { speed: 0, drop: 0, surface: 'grass', depth: 0 }, slideEv = { speed: 0, surface: 'grass' }, climbEv = { height: 0 }; let slideT = 0, climbing = false;
   function lap() { // the world is a loop: past the seam, step back by one lap. Everything that stores a place moves with us
@@ -33,9 +34,9 @@ export async function create(ctx) {
       if (!keys) seat.held = false; if (cmd.use) use.act(); else if (seat.state === 'seated' && keys && !seat.held) seat.rise(); const halt = use.wait(dt, cmd.jump);
       seat.update(dt, cmd.looked, keys);
       const y = rig.yaw.x, sy = Math.sin(y), cy = Math.cos(y); if (drift.on && (cmd.f || cmd.r || seat.active)) drift.on = false;
-      const auto = drift.update(dt, body, rig, cmd.looked); body.calm = !!auto; if (auto) { wish.x = auto.x; wish.z = auto.z; } else { wish.x = -sy * cmd.f + cy * cmd.r; wish.z = -cy * cmd.f - sy * cmd.r; } if (halt) wish.x = wish.z = 0;
+      if (player.guide && (cmd.f || cmd.r || cmd.jump || seat.active || body.swimming)) player.guide.stop(); const led = player.guide?.step(dt, cmd.looked), auto = led ?? drift.update(dt, body, rig, cmd.looked); body.calm = !!auto; if (auto) { wish.x = auto.x; wish.z = auto.z; } else { wish.x = -sy * cmd.f + cy * cmd.r; wish.z = -cy * cmd.f - sy * cmd.r; } if (halt) wish.x = wish.z = 0;
       const q = Math.cos(rig.pitchT); ctl.look.x = -Math.sin(rig.yawT) * q; ctl.look.y = Math.sin(rig.pitchT); ctl.look.z = -Math.cos(rig.yawT) * q; ctl.up = cmd.up; ctl.down = cmd.down;
-      body.lag = rig.lag; body.update(dt, wish, auto ? DRIFT.speed : cmd.gait, cmd.jump, ctl); gait.update(dt, body); const g = body.ground;
+      body.lag = rig.lag; body.update(dt, wish, led ? led.speed : auto ? DRIFT.speed : cmd.gait, cmd.jump, ctl); gait.update(dt, body); const g = body.ground;
       for (const e of gait.events) { stepEv.foot = e.foot; stepEv.power = e.power; stepEv.kind = e.kind; stepEv.surface = g.surface; stepEv.depth = body.depth; stepEv.x = p.x; stepEv.y = p.y; stepEv.z = p.z; events.emit('step', stepEv); }
       if (body.landed > .8) { landEv.speed = body.landed; landEv.drop = body.drop; landEv.surface = g.surface; landEv.depth = body.depth; events.emit('land', landEv); }
       if (body.sliding && (slideT -= dt) < 0) { slideT = .35; slideEv.speed = body.slideV; slideEv.surface = g.surface; events.emit('slide', slideEv); } if (body.slipped) { slideEv.speed = .8; slideEv.surface = g.surface; events.emit('slide', slideEv); }

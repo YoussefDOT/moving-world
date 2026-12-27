@@ -71,7 +71,14 @@ GPU 12.5 ms at the 95th percentile, CPU 6 ms. Terrain 1.5, grass 3.5, trees 2.2,
 - Prefix long CPU jobs with `nice -n 15`.
 - `--bench` numbers are only comparable within one run while others work: always include `?dev&only=player,sky` as the last url and scale by `2.96 / its frameMs`.
 
+## Walking together (src/net, src/people, src/audio/voice.js, server), added 2026-12-27
+See docs/MULTIPLAYER.md. Up to 8 people, host sets the pace, voices and movement go directly between browsers.
+- `ctx.people` draws every person, your own figure too (shadow, reflection, and the right arm while you do something with it). `src/life/walker.js` is only a stand-in when it is missing.
+- `src/people/near.js` tells the upscaler where people are: only there it forgets old colours at once. Doing that everywhere doubles the flicker of still views (measured with tools/qa/still-flash.mjs).
+- Restart a dev server after adding a module file: the list of modules is read when it starts, an old server goes on without the new part and says so only in the console.
+
 ## Camera play (src/track, src/ui/camera.js), added 2026-12-27
+**Switched off since the same day.** The module loads only when the dev password was typed into the pause menu ("Unfinished things", src/ui/dev.js). Tests in tools/track open that door themselves (`b.hands()`).
 The webcam becomes two hands with every finger, and a head that moves the view. Runs in the browser on Windows and macOS (Chrome, Edge). Nothing is recorded or sent.
 - `tracker.js` opens the camera and hires three copies of `worker.js`: one MediaPipe worker per hand (about 18 ms each, side by side) and one for the face (about 10 ms), all on the processor, so the graphics card stays with the world. Each hand worker paints over what the other one follows. If a hand takes over 40 ms it tries the graphics card once and keeps the faster way (`mw.track.speed2`).
 - `motion.js` turns 30 uneven readings a second into movement without steps: `take(z, t)` for a reading, `show(now, dt)` for every drawn frame, continuous in place and speed. It learns the camera's own flicker. Where a hand is in the picture and how far away it is are smoothed apart, because the distance flickers. Do not add another smoothing behind it: that only makes the hands late.

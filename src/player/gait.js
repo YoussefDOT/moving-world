@@ -17,7 +17,7 @@ export function stepRate( v, k = 1 ) {
 export class Gait {
 	constructor( rnd = Math.random ) {
 		this.rnd = rnd; this.phase = 0; this.step = 0; this.env = new Crit( 9 ); this.stopping = false; this.stopT = 0; this.stopD = 0; this.stopLeft = 0;
-		this.amp = new Crit( 9, 1 ); this.lat = new Crit( 9, 1 ); this.len = 1; this.short = 1; this.tAmp = this.tLat = 1; this.moving = false;
+		this.amp = new Crit( 9, 1 ); this.lat = new Crit( 9, 1 ); this.len = 1; this.short = 1; this.tAmp = this.tLat = 1; this.moving = false; this.sync = 0;            // sync: a few per cent quicker or slower steps, to fall into step with somebody ( src/net/moments.js )
 		this.events = [];             // { foot: 0|1, power: 0..1, kind: 'step'|'close' }
 	}
 	contact( r ) { return 1 - lerp( GAIT.contactWalk, GAIT.contactRun, r ); }
@@ -29,7 +29,7 @@ export class Gait {
 		if ( air ) { this.stopping = false; return; }
 		if ( ! this.moving && v > 0.12 && body.wantMove ) { this.moving = true; this.stopping = false; if ( this.env.x < 0.08 ) this.phase = 0.38; }
 		if ( ! this.moving ) return;
-		const f0 = this.phase; let adv = body.moved * stepRate( v, k ) / Math.max( v, 0.05 ) / this.len;
+		const f0 = this.phase; let adv = body.moved * stepRate( v, k ) / Math.max( v, 0.05 ) / this.len * ( 1 + this.sync );
 		if ( ! body.wantMove ) {
 			const D = Math.max( 0.004, body.stopDistance() - 0.12 * this.stopD ), nat = stepRate( v, k ) / Math.max( v, 0.05 );
 			if ( ! this.stopping ) {      // plan: finish on a foot-plant after 88 % of the remaining distance

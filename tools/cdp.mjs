@@ -25,6 +25,8 @@ export async function launch({ port = 9333, w = 1920, h = 1080, headless = true,
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   return { logs, send,
+    // the camera hands are behind the dev password: tests of src/track open that door before the page loads
+    hands: () => send('Page.addScriptToEvaluateOnNewDocument', { source: `try{const s=JSON.parse(localStorage.getItem('mw.settings'))??{};if(!s.dev){s.dev=true;localStorage.setItem('mw.settings',JSON.stringify(s))}}catch{}` }),
     goto: (u) => send('Page.navigate', { url: u }),
     eval: async (x) => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
     shot: async (f, q = 90) => { const png = f.endsWith('.png'), o = { format: png ? 'png' : 'jpeg', ...(png ? {} : { quality: q }) }; let r;

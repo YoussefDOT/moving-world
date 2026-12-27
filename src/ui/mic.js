@@ -1,0 +1,51 @@
+// mic.js - your microphone: on and off, which one, a level, and a test that plays back what your friends hear. And the small note at the bottom that says you are muted.
+// T is the switch. Nothing is opened before you press it, and what the test records stays in this page and is thrown away with it.
+import { settings, set } from '../core/settings.js'; import { speech } from '../net/links.js';
+const svg = (off) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>${off ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SECONDS = 5, BLUE = /airpods|bluetooth|hands-?free|headset|buds|beats/i;
+export function createMic(ctx, { el, go, slider, syncs, pct, isOpen, stand = () => {} }) {
+  const V = () => ctx.voice, M = () => ctx.voice?.mic, net = ctx.net, icon = (off) => { const s = document.createElement('span'); s.className = 'ico'; s.innerHTML = svg(off); return s; }, live = () => M()?.state === 'on' && !M().muted;
+  // ---------------------------------------------------------------- the switch
+  const button = el('button', { type: 'button', className: 'micbtn' }), note = el('p', { className: 'note' }), pick = el('select', {}), row = el('label', { className: 'mics' }, el('span', { textContent: 'Microphone' }), pick), meter = el('div', { className: 'level', role: 'meter' }), fill = el('i'), test = go('Test your microphone', () => run()), word = el('p', { className: 'verdict', role: 'status' });
+  meter.setAttribute('aria-label', 'Level of your microphone'); meter.append(fill); const box = el('fieldset', { className: 'voice' }, el('legend', { textContent: 'Your voice' }), button, note, row, meter, el('div', { className: 'line2' }, test), word, slider('Friends\' voices', 'voices', 0, 1.5, .05, pct)); if (!net?.server) box.hidden = true;
+  const click = (on) => { try { ctx.audio?.oneShot?.(on ? 'micOn' : 'micOff', null, 1); } catch { /* sound is optional */ } };
+  async function toggle() { const m = M(); if (!m) return false; ctx.audio?.resume?.(); if (m.state !== 'on') { m.mute(false); if (!(await m.start())) { draw(); return false; } click(true); } else { const on = m.muted; if (on) m.mute(false); click(on); if (!on) m.mute(true); } draw(); return live(); }
+  button.addEventListener('click', toggle);
+  const WHY = { asking: ['Your browser asks for the microphone', 'Choose Allow.'], blocked: ['Microphone is blocked', 'Click the icon at the left end of the address bar and allow it.'], none: ['No microphone found', 'You can still hear everybody.'] };
+  let listed = ''; async function devices() { const l = ((await M()?.list()) ?? []).filter((d) => d.name && d.id !== 'default'), now = M()?.device; row.hidden = l.length < 2; const k = l.map((d) => d.id).join() + (now?.name ?? ''); if (k === listed) return; listed = k; pick.replaceChildren(...l.map((d) => el('option', { value: d.id, textContent: d.name.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/, ''), selected: d.id === now?.id || !!now?.name?.endsWith(d.name) }))); }
+  pick.addEventListener('change', async () => { set({ mic: pick.value }); await M()?.choose(pick.value); draw(); }); navigator.mediaDevices?.addEventListener?.('devicechange', () => { listed = ''; if (isOpen()) devices(); });
+  function draw() {
+    const m = M(), on = live(); if (!m) { box.hidden = true; return; } const [a, b] = WHY[m.state] ?? [on ? 'Microphone is on' : 'You are muted', ''];
+    button.replaceChildren(icon(!on), el('span', { textContent: a }), el('kbd', { textContent: 'T' })); button.setAttribute('aria-pressed', on); button.classList.toggle('on', on); meter.hidden = m.state !== 'on';
+    note.textContent = b || (on ? (BLUE.test(m.device?.name ?? '') ? 'Wireless headphones drop to telephone quality while their own microphone is used. Pick another microphone here and everything keeps its full sound.' : settings.loudspeakers ? 'Other voices step back while you speak.' : '') : 'Your voice goes straight to your friends and is not recorded.'); note.hidden = !note.textContent; devices(); hud();
+  }
+  // ---------------------------------------------------------------- the test: five seconds of you, packed and sent like for a friend, and back again
+  let busy = false, gone = 0, stats = null;
+  async function run() {
+    if (busy) return; busy = true; test.disabled = true; const mine = ++gone, m = M(), stop = () => mine !== gone; let a = null, b = null, url = null; word.textContent = '';
+    try {
+      if (!live()) { m.mute(false); if (m.state !== 'on' && !(await m.start())) { draw(); return; } draw(); } stand(); word.textContent = 'One moment.';
+      a = new RTCPeerConnection(); b = new RTCPeerConnection(); a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate).catch(() => {}); b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate).catch(() => {}); const came = new Promise((r) => { b.ontrack = (e) => r(e.streams[0] ?? new MediaStream([e.track])); });
+      a.addTrack(m.send.getAudioTracks()[0], m.send); const o = await a.createOffer(); o.sdp = speech(o.sdp); await a.setLocalDescription(o); await b.setRemoteDescription(a.localDescription); const w = await b.createAnswer(); w.sdp = speech(w.sdp); await b.setLocalDescription(w); await a.setRemoteDescription(b.localDescription); const far = await Promise.race([came, sleep(5000)]); if (!far) throw new Error('no loop'); await sleep(700); if (stop()) return;
+      const rec = new MediaRecorder(far, { audioBitsPerSecond: 256000 }), parts = []; rec.ondataavailable = (e) => parts.push(e.data); const ended = new Promise((r) => { rec.onstop = r; }), hold = new Audio(); hold.muted = true; hold.srcObject = far; hold.play().catch(() => {});
+      stats = { loud: [], quiet: 0, clip: 0, n: 0 }; rec.start(); for (let i = SECONDS; i > 0; i--) { word.textContent = `Say something, as you would to a friend. ${i}`; await sleep(1000); if (stop()) { rec.stop(); return; } } rec.stop(); await ended; hold.srcObject = null; const s = stats; stats = null;
+      const v = verdict(s); api.last = { ...v, size: parts.reduce((x, p) => x + p.size, 0) }; if (v.silent) { word.textContent = v.text; return; } url = URL.createObjectURL(new Blob(parts, { type: rec.mimeType })); const play = new Audio(url), was = m.muted; api.playing = true; m.mute(true); word.textContent = 'This is what your friends hear.'; await play.play(); await new Promise((r) => { play.onended = play.onerror = r; const t = setInterval(() => { if (stop()) { play.pause(); clearInterval(t); r(); } else if (play.ended) clearInterval(t); }, 200); }); if (!was) m.mute(false); if (!stop()) word.textContent = v.text;
+    } catch (e) { console.warn('microphone test', e); word.textContent = 'The test did not work. Try once more.'; } finally { api.playing = false; stats = null; a?.close(); b?.close(); if (url) URL.revokeObjectURL(url); busy = false; test.disabled = false; test.textContent = 'Test again'; draw(); }
+  }
+  // speech = the loudest third of the moments, room = the quietest tenth
+  function verdict({ loud, clip, n }) {
+    const l = loud.slice().sort((x, y) => x - y), at = (k) => l[Math.min(l.length - 1, Math.floor(l.length * k))] ?? -120, talk = at(.8), room = at(.08), o = { talk, room, clip: clip / Math.max(1, n) };
+    if (talk < -72) return { ...o, silent: true, text: 'Nothing came in. Is it the right microphone, and is it switched on?' }; if (o.clip > .06) return { ...o, text: 'Very loud: it distorts before it reaches us. Move back a little, or lower the input level in your system settings.' };
+    if (talk - room < 9 && room > -52) return { ...o, text: 'There is a lot of noise around you. It is taken out where possible; closer to the microphone is better.' }; if (talk < -52) return { ...o, text: 'You are quiet or far away. We lift your voice so that friends hear you well; a little closer sounds fuller.' }; return { ...o, text: 'Good. Friends hear you clearly.' };
+  }
+  // ---------------------------------------------------------------- on the screen while you walk: the note when you are muted, and who is speaking
+  const mute = el('div', { id: 'muted' }, icon(true), el('span', { textContent: 'You are muted' }), el('kbd', { textContent: 'T' })), who = el('div', { id: 'talkers' }), rows = new Map(); mute.setAttribute('role', 'status');
+  const hud = () => { mute.classList.toggle('on', !!(net?.on && net.ready && M() && !live())); };
+  function talkers(dt) { for (const p of net.peers.values()) { const s = p.subject; let r = rows.get(p.id); if (s.talk > .12 && !p.quiet) { if (!r) { r = { e: el('div', {}, el('i'), el('i'), el('i'), el('span')), t: 0 }; rows.set(p.id, r); who.append(r.e); } r.t = .9; r.e.lastChild.textContent = s.name; } if (!r) continue; r.t -= dt; r.e.classList.toggle('on', r.t > 0); r.e.style.setProperty('--v', clamp(s.talk * 1.2, .12, 1).toFixed(2)); if (r.t < -1) { r.e.remove(); rows.delete(p.id); } } for (const [id, r] of rows) if (!net.peers.has(id)) { r.e.remove(); rows.delete(id); } }
+  ctx.events.on('voice-mic', () => { draw(); }); ctx.events.on('net-state', () => hud()); syncs.push(draw); let shown = 0, first = true;
+  const api = { box, toggle, live, draw, run, verdict, last: null, playing: false, words: [mute, who], close() { gone++; if (!net?.on && M()?.state === 'on') M().stop(); }, update(dt) {
+    if (first && M()) { first = false; M().wish = settings.mic || null; } if (net?.on) talkers(dt); else if (rows.size) { for (const r of rows.values()) r.e.remove(); rows.clear(); } if (!isOpen() && !stats) return; const x = M()?.look?.(); if (!x) { shown = 0; fill.style.setProperty('--l', 0); return; }
+    if (stats) { stats.n++; stats.loud.push(x.rms); if (x.peak > -.4) stats.clip++; } const k = clamp((x.rms + 66) / 54, 0, 1); shown += (k - shown) * (1 - Math.exp(-dt * (k > shown ? 30 : 9))); fill.style.setProperty('--l', shown.toFixed(3)); meter.classList.toggle('hot', x.peak > -1.2); meter.setAttribute('aria-valuenow', Math.round(shown * 100));
+  } };
+  return api;
+}

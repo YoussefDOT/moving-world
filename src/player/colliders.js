@@ -11,6 +11,7 @@
 //   addTunnel( { segs: [ [ x0, y0, z0, x1, y1, z1, halfWidth, headroom ], .. ], mouths: [ { x, y, z, dx, dz, w } ], mat } )   mine. dx, dz point INTO the hill
 //   addSeat( { x, y, z, yaw, h, id } )                 goes to ctx.seats
 //   addProvider( ( x0, z0, size, add ) => {} )         called once per 32 m tile when somebody comes near; add.circle / box / dome / soft / surface take the arguments above. For tens of thousands of trees
+//   addPerson( id, x, z, r, y0, y1 ), movePerson( c, .. )   the other walkers ( src/net )
 //   turn( c, yaw, x, z )                               move a box (doors, boats). remove( c )
 import { L, wrap, wrapD } from '../world/wrap.js';
 import { MOVE } from './move.js';
@@ -19,7 +20,7 @@ export const POST = 0, BOX = 1, FIELD = 2, DOME = 3, HELIX = 4, SOFT = 5;
 const EMPTY = [], TAU = Math.PI * 2, clamp = ( x, a, b ) => x < a ? a : x > b ? b : x;
 const DIRX = [ 1, .7071, 0, - .7071, - 1, - .7071, 0, .7071 ], DIRZ = [ 0, .7071, 1, .7071, 0, - .7071, - 1, - .7071 ];
 // one shape for every kind, so the engine keeps the queries fast
-const blank = () => ( { t: 0, x: 0, z: 0, y0: 0, y1: 0, r: 0, hx: 0, hz: 0, c: 1, sn: 0, walk: true, rise: 0, mat: null, y: 0, s: 1, n: 0, h: null, p: 2, pitch: 0, phase: 0, steps: 0, thick: .2, dens: 0, kind: '', door: null, tile: - 1, id: null } );
+const blank = () => ( { t: 0, x: 0, z: 0, y0: 0, y1: 0, r: 0, hx: 0, hz: 0, c: 1, sn: 0, walk: true, rise: 0, mat: null, y: 0, s: 1, n: 0, h: null, p: 2, pitch: 0, phase: 0, steps: 0, thick: .2, dens: 0, kind: '', door: null, person: null, tile: - 1, id: null } );
 
 export class World {
 	// height(x,z) must be the SAME function the terrain mesh uses. water(x,z) -> level or -Infinity. material(x,z) -> { surface, rough, hard, wet }
@@ -31,7 +32,7 @@ export class World {
 		this.grid = { clear() { w.cells.fill( null ); w.count = 0; w.tiles.fill( 0 ); w.live.length = 0; w.tubes.length = 0; w.mouths.length = 0; }, get size() { return w.count; } };
 	}
 	// ---------------------------------------------------------------- building
-	make( t, x, z, y0, y1, walk, mat ) { const c = this.loading >= 0 && this.pool.pop() || blank(); c.t = t; c.x = wrap( x ); c.z = wrap( z ); c.y0 = y0; c.y1 = y1; c.walk = walk; c.mat = mat ?? null; c.r = c.hx = c.hz = c.rise = c.dens = 0; c.c = 1; c.sn = 0; c.h = null; c.door = null; c.id = null; c.tile = this.loading; return c; }
+	make( t, x, z, y0, y1, walk, mat ) { const c = this.loading >= 0 && this.pool.pop() || blank(); c.t = t; c.x = wrap( x ); c.z = wrap( z ); c.y0 = y0; c.y1 = y1; c.walk = walk; c.mat = mat ?? null; c.r = c.hx = c.hz = c.rise = c.dens = 0; c.c = 1; c.sn = 0; c.h = null; c.door = null; c.person = null; c.id = null; c.tile = this.loading; return c; }
 	insert( c, ex, ez ) { this.count ++; ex += PAD; ez += PAD; const a = Math.floor( ( c.x - ex + H ) / CELL ), b = Math.floor( ( c.x + ex + H ) / CELL ), d = Math.floor( ( c.z - ez + H ) / CELL ), e = Math.floor( ( c.z + ez + H ) / CELL ); for ( let j = d; j <= e; j ++ ) for ( let i = a; i <= b; i ++ ) { const k = ( j & M ) * NC + ( i & M ); ( this.cells[ k ] ??= [] ).push( c ); } return c; }
 	add( c, ex, ez ) { return this.insert( Object.assign( blank(), c, { x: wrap( c.x ), z: wrap( c.z ) } ), ex, ez ); }                     // raw record, older callers
 	addCircle( x, z, r, y0, y1, walk = false, mat ) { const c = this.make( POST, x, z, y0, y1, walk, mat ); c.r = r; return this.insert( c, r, r ); }
@@ -44,6 +45,9 @@ export class World {
 	// the baked world: openings, and the mine from its centre line [ x, z, floor, half width, height ]. The portal plane sits just inside each end, where the land is still flat
 	addWorld( w ) { this.holes = w.holes ?? []; const T = w.tunnel; if ( ! T?.length ) return; const n = T.length - 1, end = ( a, b ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), dx = ( b[ 0 ] - a[ 0 ] ) / l, dz = ( b[ 1 ] - a[ 1 ] ) / l; return { x: a[ 0 ] + dx * .25, y: a[ 2 ], z: a[ 1 ] + dz * .25, dx, dz, w: Math.max( 1.2, a[ 3 ] ) }; };
 		const segs = []; for ( let i = 0; i < n; i ++ ) { const a = T[ i ], b = T[ i + 1 ]; segs.push( [ a[ 0 ], a[ 2 ], a[ 1 ], b[ 0 ], b[ 2 ], b[ 1 ], ( a[ 3 ] + b[ 3 ] ) / 2, ( a[ 4 ] + b[ 4 ] ) / 2 ] ); } this.addTunnel( { segs, mouths: [ end( T[ 0 ], T[ 1 ] ), end( T[ n ], T[ n - 1 ] ) ] } ); }
+	// another walker: solid, but no floor to land on and nothing to climb. moved every frame, so it is filed again only after it has left the padding of its cells
+	addPerson( id, x, z, r, y0, y1 ) { const c = this.addCircle( x, z, r, y0, y1 ); c.person = id; c.fx = c.x; c.fz = c.z; return c; }
+	movePerson( c, x, z, r, y0, y1 ) { x = wrap( x ); z = wrap( z ); const far = Math.abs( wrapD( x - c.fx ) ) + Math.abs( wrapD( z - c.fz ) ) > .8; if ( far ) { c.x = c.fx; c.z = c.fz; this.remove( c ); } c.x = x; c.z = z; c.r = r; c.y0 = y0; c.y1 = y1; if ( far ) { c.fx = x; c.fz = z; this.insert( c, r, r ); } return c; }
 	addSeat( s ) { this.seats.push( s ); return s; }
 	addProvider( fn ) { this.providers.push( fn ); this.flush(); return fn; }
 	remove( c ) { let n = 0; const e = ( c.t === POST || c.t === SOFT ? c.r : Math.hypot( c.hx, c.hz ) ) + PAD + 2, a = Math.floor( ( c.x - e + H ) / CELL ), b = Math.floor( ( c.x + e + H ) / CELL ), d = Math.floor( ( c.z - e + H ) / CELL ), f = Math.floor( ( c.z + e + H ) / CELL ); for ( let j = d; j <= f; j ++ ) for ( let i = a; i <= b; i ++ ) { const l = this.cells[ ( j & M ) * NC + ( i & M ) ]; if ( ! l ) continue; const k = l.indexOf( c ); if ( k >= 0 ) { l[ k ] = l[ l.length - 1 ]; l.pop(); n ++; } } if ( n ) this.count --; return c; }
@@ -73,7 +77,7 @@ export class World {
 	// -> { y, nx, ny, nz, gx, gz (slope dy/dx, dy/dz), kind (-1 land, -2 tunnel, else type), c, surface, rough, hard, wet, face (top of a boulder side above reach, or -Infinity), faceC }
 	support( x, z, yMax, o = this.out ) {
 		let best = - Infinity, m = null, face = - Infinity, faceC = null; const l = this.near( x, z );
-		for ( let i = 0; i < l.length; i ++ ) { const c = l[ i ], t = c.t; if ( t === SOFT || c.door ) continue; if ( t === POST && c.r < .12 && ! c.walk ) continue; const y = this.top( c, x, z, yMax ); if ( y <= yMax ) { if ( y > best ) { best = y; m = c; } } else if ( ( t === DOME || t === FIELD ) && y > face && c.y0 < yMax + 1.4 ) { face = y; faceC = c; } }
+		for ( let i = 0; i < l.length; i ++ ) { const c = l[ i ], t = c.t; if ( t === SOFT || c.door || c.person ) continue; if ( t === POST && c.r < .12 && ! c.walk ) continue; const y = this.top( c, x, z, yMax ); if ( y <= yMax ) { if ( y > best ) { best = y; m = c; } } else if ( ( t === DOME || t === FIELD ) && y > face && c.y0 < yMax + 1.4 ) { face = y; faceC = c; } }
 		o.face = face; o.faceC = faceC; o.c = m; let land = false;
 		if ( this.layer >= 0 ) { const q = this.inTube( x, z ); if ( q.i >= 0 && q.y > best ) { const s = this.tubes[ q.i ], len = s.dx * s.dx + s.dz * s.dz || 1; o.y = q.y; o.gx = s.dy * s.dx / len; o.gz = s.dy * s.dz / len; o.kind = - 2; o.c = null; this.skin( o, s.mat, false, x, z ); return this.norm( o ); } }
 		else {

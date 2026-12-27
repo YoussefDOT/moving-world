@@ -12,6 +12,7 @@ setTimeout(() => { console.log('capture took too long, stopped so the queue can 
 let b, code = 0;
 try {
   b = await launch({ port: 9400 + Math.floor(Math.random() * 400), w: W, h: H, extra: opt('bench') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [] });
+  if (process.env.HANDS) await b.hands();
   for (const s of list) {
     b.logs.length = 0; await b.goto(`http://localhost:${port}${light(s.url)}${s.url.includes('dev') ? '&full' : ''}`); const t = Date.now(); let st;
     do { await sleep(150); st = await b.eval('globalThis.__failed || (globalThis.__ready ? "ok" : "")').catch(() => ''); } while (!st && Date.now() - t < +opt('timeout', 60) * 1000);
