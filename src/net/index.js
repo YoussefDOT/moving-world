@@ -1,9 +1,9 @@
 // Walking together. See docs/MULTIPLAYER.md.
 //   links.js finds people and holds the lines   state.js + motion.js: a person in 38 bytes, and smooth again   moments.js: the things one does together   ( the menu is src/ui/together.js )
 // Every browser walks its own walker and only tells the others where it is. So nobody ever waits for the network to move, and nobody can be moved by it.
-//   ctx.net: { on, ready, host, me, room, link, peers: Map id -> Peer, start(), join( link or code ), leave(), send( type, data, to ), nearby( x, z, r ), nameOf( id ), pace, goTo( id ) }
+//   ctx.net: { on, ready, host, me, room, link, peers: Map id -> Peer, start() host my walk, join( link or code ) visit a friend's, code ( six signs ), leave(), send( type, data, to ), nearby( x, z, r ), nameOf( id ), pace, goTo( id ) }
 // Events: net-join { id, name }, net-leave { id, name }, net-host { id, me }, net-state { on, why }
-import { wrapD, wrap } from '../world/wrap.js'; import { Links } from './links.js'; import { Motion } from './motion.js'; import { makeState, pack, unpack, MAX } from './state.js'; import { createMoments } from './moments.js'; import { cleanName, codeOf } from './words.js';
+import { wrapD, wrap } from '../world/wrap.js'; import { Links } from './links.js'; import { Motion } from './motion.js'; import { makeState, pack, unpack, MAX } from './state.js'; import { createMoments } from './moments.js'; import { cleanName, codeOf, newCode, shortOf, ROOM } from './words.js';
 import { settings, setPace, myPace } from '../core/settings.js'; import { BASE } from '../core/paths.js'; import { GAIT } from '../player/gait.js'; import { near } from '../player/near.js';
 export const SERVER = import.meta.env.VITE_ROOMS || (import.meta.env.DEV ? `ws://${globalThis.location?.hostname ?? 'localhost'}:8787` : '');
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789', word = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ABC[b % ABC.length]).join(''), clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k;
@@ -27,21 +27,22 @@ class Peer {
 
 export async function create(ctx) {
   const { player, events, u } = ctx, { body, rig, gait, seat } = player, W = player.world, peers = new Map(), mine = makeState(), buf = new ArrayBuffer(MAX), outfits = () => ctx.people?.OUTFITS;
-  let links = null, sentAt = 0, clockAt = 0, cut = 0, visit = false; const was = { x: 0, y: 0, z: 0, ok: false }, sent = { key: '', yaw: 0, pitch: 0 }, me = {}; const doorWas = [], doors = () => player.doors ?? [];
+  let links = null, own = true, got = false, mapAt = 0, sentAt = 0, clockAt = 0, cut = 0, visit = false; const was = { x: 0, y: 0, z: 0, ok: false }, sent = { key: '', yaw: 0, pitch: 0 }, me = {}; const doorWas = [], doors = () => player.doors ?? [];
   const store = (() => { try { const s = JSON.parse(sessionStorage.getItem('mw.me')); if (s?.id?.length === 8 && s.key) return s; } catch {} const s = { id: word(8), key: word(24) }; try { sessionStorage.setItem('mw.me', JSON.stringify(s)); } catch {} return s; })();   // a reload stays the same person
   Object.assign(me, { id: store.id, act: { id: '', t: 0, x: 0, y: 0, z: 0, end: 0 }, hold: '', loud: 0 });
   const note = {}, on = (type, fn) => { note[type] = fn; };                       // what a friend's note does here: note[ type ]( peer, data )
-  const net = ctx.net = { get moments() { return moments; }, me, peers, room: null, ready: false, server: SERVER, state: 'off', why: '', get on() { return !!links; }, get host() { return !!links && links.host === me.id; }, get hostId() { return links?.host ?? null; }, get link() { return net.room ? `${location.origin}${BASE}#walk=${net.room}` : ''; }, get links() { return links; },
+  const net = ctx.net = { get moments() { return moments; }, me, peers, room: null, ready: false, server: SERVER, state: 'off', why: '', get on() { return !!links; }, get host() { return !!links && links.host === me.id; }, get hostId() { return links?.host ?? null; }, get code() { return shortOf(net.room); }, get link() { return net.room ? `${location.origin}${BASE}#walk=${shortOf(net.room)}` : ''; }, get guest() { return !!links && !own; }, get links() { return links; },
     send: (type, data = null, to = null) => links?.tell(to, { [type]: data ?? 1 }), hear: on, nameOf: (id) => id === me.id ? myName() : peers.get(id)?.subject.name || 'Somebody',
     nearby(x, z, r) { for (const p of peers.values()) if (p.known && Math.hypot(wrapD(p.subject.p.x - x), wrapD(p.subject.p.z - z)) < r) return true; return false; },
-    start: () => go(word(12), false), join(text, asGuest = true) { const c = codeOf(text); if (!c) return false; go(c, asGuest); return true; }, leave, goTo, dressed: () => net.send('look', { name: myName(), look: myLook() }), paced: () => { if (net.host) { setPace(null); net.send('pace', myPace()); } } };
+    start: () => go(ROOM + newCode(), false), join(text, asGuest = true) { const c = codeOf(text); if (!c) return false; if (c === net.room) return true; go(c, asGuest); return true; }, leave, goTo, dressed: () => net.send('look', { name: myName(), look: myLook() }), paced: () => { if (net.host) { setPace(null); net.send('pace', myPace()); } } };
   const myName = () => cleanName(settings.name) || 'A traveller', say = (state, why = '') => { net.state = state; net.why = why; events.emit('net-state', { on: !!links, state, why }); };
 
   // ---------------------------------------------------------------- coming and going
   function go(room, guest) {
-    if (!SERVER) { say('off', 'none'); return; } if (links) leave(); net.room = room; net.ready = false; visit = guest; say('looking');
+    if (!SERVER) { say('off', 'none'); return; } if (links) leave(); net.room = room; net.ready = false; visit = guest; own = !guest; got = false; say('looking');
     links = new Links({ url: SERVER, room, id: me.id, key: store.key, on: {
-      ready(hi) { net.ready = true; if (!hi.people.length) settled = true; say('on'); }, trouble(why) { if (why === 'server' && peers.size) return; if (why !== 'server') leave(); say(links ? 'looking' : 'off', why); },
+      ready(hi) { if (!own && !got && !hi.people.length) { leave(); say('off', 'nobody'); return; }                                   // a visit needs somebody to visit: a wrong code, or the friend has gone
+      if (!own && !net.ready && !got) events.emit('net-visit', { on: true }); net.ready = true; if (!hi.people.length) settled = true; say('on'); }, trouble(why) { if (why === 'server' && peers.size) return; if (why !== 'server') leave(); say(links ? 'looking' : 'off', why); },
       join({ id }) { const p = new Peer(id, cleanLook(null, outfits())); peers.set(id, p); hello(id); },
       anew(id) { const p = peers.get(id); if (!p) return; p.motion = new Motion(); p.known = false; hello(id); moments.welcome(id); },
       leave(id) { const p = peers.get(id); if (!p) return; peers.delete(id); part(p); if (p.subject.name) events.emit('net-leave', { id, name: p.subject.name }); },
@@ -49,15 +50,18 @@ export async function create(ctx) {
       direct() { links?.ping(); },
       state(id, view) { const p = peers.get(id); if (!p || !unpack(view, p.raw)) return; p.heard = performance.now(); p.motion.take(p.raw, p.heard); if (document.hidden) whileHidden(); },
       voice(id, stream) { ctx.voice?.add?.(id, stream); }, note(id, n) { const p = peers.get(id); if (!p || !n || typeof n !== 'object') return; for (const k in n) try { note[k]?.(p, n[k]); } catch (e) { console.warn('note', k, e); } } } });
-    try { sessionStorage.setItem('mw.room', room); } catch {} links.open(); links.mic(voiceTrack());
+    try { sessionStorage.setItem('mw.room', JSON.stringify({ room, own })); } catch {} links.open(); links.mic(voiceTrack());
   }
-  function leave() { if (!links) return; ctx.trail?.company?.([], 0); const l = links; links = null; l.close(); for (const p of peers.values()) part(p); peers.clear(); net.room = null; net.ready = settled = false; moments.stop(); setPace(null); try { sessionStorage.removeItem('mw.room'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch {} say('off'); }
+  function leave() { if (!links) return; ctx.trail?.company?.([], 0); const l = links, back = !own && net.ready; links = null; l.close(); for (const p of peers.values()) part(p); peers.clear(); net.room = null; net.ready = settled = false; moments.stop(); setPace(null); try { sessionStorage.removeItem('mw.room'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch {} own = true; got = false; say('off'); if (back) events.emit('net-visit', { on: false }); }
   function part(p) { ctx.people?.remove?.(p.id); ctx.voice?.remove?.(p.id); if (p.post) W.remove(p.post); if (p.seat) p.seat.taken = false; p.post = p.seat = p.figure = null; }
   const voiceTrack = () => (ctx.voice?.mic?.send ?? ctx.voice?.mic?.stream)?.getAudioTracks?.()[0] ?? null; net.voiceChanged = () => links?.mic(voiceTrack()); events.on('voice-mic', net.voiceChanged);   // another microphone is another track
   // everything a newcomer has to know. Whoever has been here for a while tells the state of the world as well: the host may be the one who has just loaded the page again
-  let settled = false; function hello(id) { const o = { name: myName(), look: myLook() }; if (settled) Object.assign(o, world()); links.tell(id, { hello: o }); }
+  let settled = false; function hello(id) { const o = { name: myName(), look: myLook() }; if (settled) Object.assign(o, world()); const c = ctx.map?.chart; if (c && (own || got)) { o.map = c.whole_(); o.walk = own ? { name: ctx.walks?.now?.name ?? '', of: myName() } : ctx.visiting ?? null; } links.tell(id, { hello: o }); }
+  // one walk, one map: what anybody finds is on everybody's sheet, and the host keeps it
+  function learn(p, d, first) { const c = ctx.map?.chart; if (!c || !d) return; const r = c.merge(d, first); if (first) return; for (const id of r.names) events.emit('net-found', { who: p.subject.name, id }); for (const id of r.rests) events.emit('net-found', { who: p.subject.name, id, bench: true }); }
+  on('map', (p, d) => { if (own || got) learn(p, d, false); });
   const world = () => ({ pace: myPace(), time: u.time.value, doors: doors().map((d) => +d.target.toFixed(3)), wet: +u.wetness.value.toFixed(3) });
-  on('hello', (p, d) => { const s = p.subject; s.name = cleanName(d.name) || 'A traveller'; s.look = cleanLook(d.look, outfits()); p.figure?.setLook?.(s.look); adopt(p, d); if (!p.met) { p.met = true; events.emit('net-join', { id: p.id, name: s.name }); moments.welcome(p.id); } });
+  on('hello', (p, d) => { const s = p.subject; s.name = cleanName(d.name) || 'A traveller'; s.look = cleanLook(d.look, outfits()); p.figure?.setLook?.(s.look); adopt(p, d); if (d.map) { learn(p, d.map, !own && !got); if (!own) { got = true; if (d.walk && typeof d.walk === 'object') { ctx.visiting = { name: String(d.walk.name ?? '').slice(0, 40), of: cleanName(d.walk.of) }; events.emit('net-state', { on: true, state: net.state, why: '' }); } } } if (!p.met) { p.met = true; events.emit('net-join', { id: p.id, name: s.name }); moments.welcome(p.id); } });
   on('look', (p, d) => { p.subject.name = cleanName(d.name) || p.subject.name; p.subject.look = cleanLook(d.look, outfits()); p.figure?.setLook?.(p.subject.look); });
   on('pace', (p, v) => { if (p.id === links?.host && Number.isFinite(v)) setPace(clamp(v, .8, 5)); });
   on('weather', (p, d) => { if (p.id === links?.host) ctx.startWeather?.(String(d.id), clamp(+d.bearing || 0, -7, 7), true); });
@@ -122,9 +126,10 @@ export async function create(ctx) {
  
   addEventListener('mw-launch', (e) => { const c = codeOf(e.detail?.hash); if (c && c !== net.room) go(c, true); }); addEventListener('hashchange', () => { const c = codeOf(location.hash); if (c && c !== net.room && ctx.entered) go(c, true); });
   return { name: 'net', net, moments, update(dt) {
+    if (performance.now() - mapAt > 1000) { mapAt = performance.now(); const n = ctx.map?.chart?.fresh?.(); if (n && links && peers.size) net.send('map', n); }
     if (!links) { moments.update(dt); return; } const now = performance.now(), eye = body.p; fill(dt); tell(now);
     if (slew) { const k = clamp(slew, -.06 * dt, .06 * dt); u.time.value += k; slew = Math.abs(slew) > Math.abs(k) + 1e-4 ? slew - k : 0; }
-    for (const p of peers.values()) { const first = !p.known; if (!p.show(now, dt, eye)) continue; p.known = true; shape(p, dt, now); if (first && visit && (p.id === links?.host || peers.size === 1)) { visit = false; goTo(p.id); } if (now - p.heard > 6000) p.subject.away = true; }
+    for (const p of peers.values()) { const first = !p.known; if (!p.show(now, dt, eye)) continue; p.known = true; shape(p, dt, now); if (first && visit && (p.id === links?.host || peers.size === 1)) { visit = false; goTo(p.id); events.emit('net-arrived', p.id); } if (now - p.heard > 6000) p.subject.away = true; }
     company(eye); const D = doors(); for (let i = 0; i < D.length; i++) { const t = D[i].target; if (doorWas[i] === undefined) doorWas[i] = t; else if (Math.abs(t - doorWas[i]) > .01) { doorWas[i] = t; net.send('door', [i, +t.toFixed(3)]); } }
     if (now - clockAt > 3000) { clockAt = now; links.ping(); if (net.host) net.send('clock', u.time.value); } moments.update(dt);
   }, dispose() { leave(); } };

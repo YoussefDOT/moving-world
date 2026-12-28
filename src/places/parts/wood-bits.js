@@ -1,7 +1,7 @@
 // Seats and small wooden things that stand alone in the land: every bench of the walk, the two chairs over the clouds, the oak swing, Wren's kite.
 // Coordinates are wishes: settle() moves each a little to dry, level ground, so a new bake of the map cannot leave a bench hanging. The dock, the court, the ribs and the tower bring their own seats.
 import { Group } from 'three/webgpu';
-import { bench, createKit, settle, sound, thin, ticker } from '../kit-wood.js'; import { L } from '../../core/config.js';
+import { bench, createKit, settle, sound, thin, ticker } from '../kit-wood.js'; import { L } from '../../core/config.js'; import { WAYSIDE } from '../benches.js';
 const D = Math.PI / 180, wrap = (d) => d - L * Math.round(d / L), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // [ id, model, x, z, heading, { r search radius, turn, path distance, far, keep = grass left under it } ]
 const SEATS = [
@@ -17,10 +17,11 @@ const SEATS = [
   ['shaft', 'logseat', 906.5, -193.5, 291, { r: 4, turn: 8 }],
   ['fountain', 'bench', 1114.2, -822.6, 330, { r: .2, path: 0 }],                // in its paved bay beside the basin ( stone-garden.js )
   ['root', 'plank', 985, -284, 118, { r: 4, turn: 10 }],
+  ...WAYSIDE.map(([id, , x, z, h, model, tall]) => [id, model, x, z, h, { r: 2, turn: 6, far: 480, tall }]),   // the ones beside the paths, one every few hundred metres
 ];
 export async function create(ctx) {
   const kit = await createKit(ctx), tick = ticker(ctx, kit), models = [...new Set(SEATS.map((s) => s[1])), 'swing', 'kite'], open = Object.fromEntries(await Promise.all(models.map(async (n) => [n, await kit.open(n)]))), spots = (ctx.seatSpots ??= {});
-  for (const [id, model, x, z, h, o] of SEATS) { const s = settle(ctx, x, z, h, o), p = open[model].spawn(); if (model === 'logseat') s.y -= .05; p.root.rotation.y = s.yaw; ctx.anchor(p.root, s.x, s.z, { far: o.far ?? 320, y: s.y }); p.root.updateMatrixWorld(true); p.drape(s.x, s.z, s.y, s.yaw); p.solidify(s.x, s.z, s.y, s.yaw); thin(ctx, s.x - Math.sin(s.yaw) * .35, s.z - Math.cos(s.yaw) * .35, .9, .5, s.yaw, o.keep ?? .22, 2.2); spots[id] = s; bench(ctx, id, s.x, s.z, s.heading); }
+  for (const [id, model, x, z, h, o] of SEATS) { const s = settle(ctx, x, z, h, o), p = open[model].spawn(); if (model === 'logseat') s.y -= .05; p.root.rotation.y = s.yaw; ctx.anchor(p.root, s.x, s.z, { far: o.far ?? 320, y: s.y }); p.root.updateMatrixWorld(true); p.drape(s.x, s.z, s.y, s.yaw); p.solidify(s.x, s.z, s.y, s.yaw); thin(ctx, s.x - Math.sin(s.yaw) * .35, s.z - Math.cos(s.yaw) * .35, .9, .5, s.yaw, o.keep ?? .22, 2.2); if (o.tall) thin(ctx, s.x - Math.sin(s.yaw) * 1.4, s.z - Math.cos(s.yaw) * 1.4, 1.6, 2.6, s.yaw, .1, 1.8, .7); spots[id] = s; bench(ctx, id, s.x, s.z, s.heading); }
   const extra = []; try { extra.push(await swing(ctx, kit, open.swing)); } catch (e) { console.info('no swing: ' + e.message); } extra.push(kite(ctx, open.kite));
   return { name: 'bits', spots, update(dt) { tick?.(dt); for (const e of extra) e?.(dt); } };
 }

@@ -13,12 +13,8 @@ h1 { margin: 0; font: 400 clamp(3rem, 5.4vw, 5.25rem)/1 ui-serif, "New York", Ge
 [data-main], [data-open] { min-width: 15rem; padding: .95rem 1.75rem; border: 0; border-radius: 999px; background: #fff; color: #11161a;
   font: 500 1.0625rem/1.2 system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: transform .2s ease, background .2s ease; }
 :is([data-main], [data-open]):hover { background: #f1efe6; transform: translateY(-1px); }
-[data-name] { width: 15rem; margin: 0 0 1rem; padding: .85rem 1.25rem; border: 1px solid #ffffff8c; border-radius: 999px; background: #0a101640; color: #fff; font: 400 1.0625rem/1.2 system-ui, sans-serif; text-align: center; }
-[data-name]::placeholder { color: #ffffffa6; }
 [data-quiet] { margin-top: 1.1rem; padding: .5rem .75rem; border: 0; background: none; color: #ffffffc2; font: inherit; font-size: .9375rem; cursor: pointer; }
 [data-quiet]:hover { color: #fff; }
-[data-cam] { margin-top: .9rem; min-width: 15rem; padding: .85rem 1.75rem; border: 1px solid #ffffff8c; border-radius: 999px; background: #0a101640; color: #fff; font: 500 1.0625rem/1.2 system-ui, sans-serif; cursor: pointer; transition: background .2s ease; }
-[data-cam]:hover { background: #ffffff24; }
 #gate :focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 999px; }
 .bar { width: 15rem; height: 3px; margin: 1.5rem 0 .5rem; border-radius: 3px; background: #ffffff40; overflow: hidden; }
 [data-line] { transition: opacity .45s ease; } [data-line].away { opacity: 0; }

@@ -82,6 +82,7 @@ export async function create(ctx) {
   // The mirror picture is reprojected in the shader, so it may be a few frames old: seldom while you look ahead, more often while you turn. Ripples hide the age on rivers.
   let mAge = 99, mYaw = 0, mPitch = 0; const doMirror = (dt, e) => {
     pickMirror(dt, e); if ((tagT -= dt) < 0) { tagT = 3; mirror.tag(); } mAge++;
+    if (ctx.quality.mirror === false) { mirror.level = null; kit.K.mirrorFade.value = 0; return; }
     if (!(active && (weight(active) > 0 || active === river) && api.eyeOver > .02)) { mirror.level = null; return; }
     const yaw = ctx.player?.yaw ?? 0, pitch = ctx.camera.rotation.x, turn = Math.abs(Math.atan2(Math.sin(yaw - mYaw), Math.cos(yaw - mYaw))) + Math.abs(pitch - mPitch);
     if (mirror.level !== null && Math.abs(mirror.level - active.level) < .25 && mAge < (active === river ? 5 : 4) && !(mAge >= 2 && turn > .035)) return;

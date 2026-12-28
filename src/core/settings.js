@@ -9,6 +9,7 @@ export const PRESETS = {
 const DEF = { preset: 'natural', bob: .70, fov: 56, sens: 1, pace: 2.4, blur: 0, invertY: false, volume: .85, narration: false, captions: true, grain: true, hints: true,
   camera: false, cameraId: null, headLook: 1, headTurn: true, headFlipX: false, headFlipY: false, mirrored: [], handSmooth: .5, handSignals: true, skin: .3, sleeve: 'linen',   // this line belongs to src/track
   dev: false,                                                                     // dev password given: camera hands may be used
+  gfx: 'full', gfxOwn: {},                                                       // graphics: a level of src/render/quality.js, and single things set by hand
   name: '', outfit: 0, dress: {}, voices: 1, mic: null, loudspeakers: false };                      // walking together: dress = { outfit: [ four colours ] }
 const KEY = 'mw.settings';
 export const settings = { ...DEF, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })() };

@@ -2,14 +2,14 @@ import { DirectionalLight, GPUTimer, HemisphereLight, Mesh, MeshBasicNodeMateria
 import { mix, normalize, positionLocal, vec3, float } from 'three/tsl';
 import { createRenderer } from './render/renderer.js'; import { createPipeline, post } from './render/pipeline.js'; import { ClipmapShadowNode } from './render/ClipmapShadowNode.js'; import { Governor } from './render/governor.js'; import { g as grade } from './render/grade.js';
 import { u } from './core/uniforms.js'; import { flags, wants, L } from './core/config.js'; import { Events } from './core/events.js'; import { assets } from './core/assets.js';
-import { FrameClock } from './player/clock.js'; import { MODULES, loadWorld } from './modules.js';
+import { FrameClock } from './player/clock.js'; import { MODULES, loadWorld } from './modules.js'; import { applyQuality } from './render/quality.js';
 
 const SUN = new Vector3();
 export const sunVector = (elevDeg, azDeg = 290, out = SUN) => { const e = elevDeg * Math.PI / 180, a = azDeg * Math.PI / 180; return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
 
-export async function create({ canvas, spawn, firstBench = spawn, onProgress = () => {} }) {
-  const { renderer, scene, camera } = await createRenderer(canvas);
-  const ctx = { renderer, scene, camera, canvas, u, assets, events: new Events(), post, grade, spawn, firstBench, flags, quality: { scale: flags.scale ?? 2 / 3, grass: 1, trees: 1, shadows: 1, volumetrics: 1 }, modules: {} };
+export async function create({ canvas, walks = null, spawn, firstBench = spawn, onProgress = () => {} }) {
+  const { renderer, scene, camera, resize } = await createRenderer(canvas);
+  const ctx = { renderer, scene, camera, canvas, resize, walks, u, assets, events: new Events(), post, grade, spawn, firstBench, flags, quality: { scale: flags.scale ?? 2 / 3, grass: 1, trees: 1, shadows: 1, volumetrics: 1 }, modules: {} };
   if (flags.at) { const [x, z, h = 0, p = 0, eye = 0] = flags.at; ctx.spawn = { x, z, yaw: -h * Math.PI / 180, pitch: p * Math.PI / 180 }; ctx.eyeLift = eye; }
   const sun = new DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.position.copy(sunVector(34)).multiplyScalar(100); scene.add(sun, sun.target);
   ctx.sun = sun; ctx.shadow = new ClipmapShadowNode(sun); sun.shadow.shadowNode = ctx.shadow; ctx.setSun = (elev, az) => { sunVector(elev, az); u.sunDir.value.copy(SUN); sun.position.copy(SUN).multiplyScalar(100); sun.updateMatrixWorld(); }; ctx.setSun(34);
@@ -28,7 +28,10 @@ export async function create({ canvas, spawn, firstBench = spawn, onProgress = (
     const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }), y = normalize(positionLocal).y.max(0); m.colorNode = mix(vec3(1.1, 2, 2.68), vec3(.13, .51, 1.5), y.pow(float(.5)));
     const dome = new Mesh(new SphereGeometry(8000, 32, 16), m); dome.frustumCulled = false; dome.renderOrder = 1000; scene.add(dome); ctx.dome = dome;
   }
-  const pipe = ctx.pipeline = createPipeline({ renderer, scene, camera, scale: ctx.quality.scale }), clock = new FrameClock(), mods = Object.values(ctx.modules), player = ctx.modules.player, gov = new Governor(ctx, pipe), timer = new GPUTimer(renderer);
+  const pipe = ctx.pipeline = createPipeline({ renderer, scene, camera, scale: ctx.quality.scale }), clock = new FrameClock(), mods = Object.values(ctx.modules), player = ctx.modules.player, gov = new Governor(ctx, pipe), timer = new GPUTimer(renderer); ctx.governor = gov; applyQuality(ctx); ctx.events.on('settings', () => applyQuality(ctx));
+  // a picture of what one sees, for the save states: ctx.snap() -> Promise of a small webp
+  let snapped = null, snapping = null; ctx.snap = () => (snapping ??= new Promise((r) => { snapped = r; })); const SW = 960, SH = 540;
+  function snap() { const r = snapped; snapped = snapping = null; try { const c = new OffscreenCanvas(SW, SH), k = Math.max(SW / canvas.width, SH / canvas.height), w = canvas.width * k, h = canvas.height * k; c.getContext('2d').drawImage(canvas, (SW - w) / 2, (SH - h) / 2, w, h); c.convertToBlob({ type: 'image/webp', quality: .84 }).then(r, () => r(null)); } catch (e) { console.warn('picture', e); r(null); } }
   ctx.stats = { fps: 0, cpu: 0, gpu: 0, dt: 0, frames: 0 };
   let timing = false, renderFaults = 0;
   function frame(ts) {
@@ -39,9 +42,9 @@ export async function create({ canvas, spawn, firstBench = spawn, onProgress = (
     ctx.dome?.position.copy(camera.position);
     const measure = !timing && (ctx.stats.frames & 3) === 0; if (measure) { timing = true; timer.begin(); }
     for (const m of mods) { if (m.faults > 20) continue; try { m.update?.(dt, ctx); } catch (e) { if ((m.faults = (m.faults ?? 0) + 1) === 1 || m.faults === 21) console.error(`module ${m.name} update failed${m.faults > 20 ? ', switched off' : ''}`, e); } }   // one broken part never stops the walk
-    try { pipe.render(); renderFaults = 0; if (ctx.wantPhoto) { ctx.wantPhoto = false; canvas.toBlob((b) => b && ctx.events.emit('photo', b), 'image/jpeg', .95); } } catch (e) { if (++renderFaults === 1 || renderFaults === 600) console.error('render failed', e); }
+    try { pipe.render(); renderFaults = 0; if (snapped) snap(); if (ctx.wantPhoto) { ctx.wantPhoto = false; canvas.toBlob((b) => b && ctx.events.emit('photo', b), 'image/jpeg', .95); } } catch (e) { if (++renderFaults === 1 || renderFaults === 600) console.error('render failed', e); }
     if (measure) timer.end().then((r) => { timing = false; const ms = r?.delta ?? 0; if (ms > 0) ctx.stats.gpu += (ms - ctx.stats.gpu) * .12; }, () => { timing = false; });
-    const s = ctx.stats; s.frames++; s.dt = dt; s.cpu += (performance.now() - t0 - s.cpu) * .1; gov.frame(ts, clock.per);
+    const s = ctx.stats; s.frames++; s.dt = dt; s.cpu += (performance.now() - t0 - s.cpu) * .1; gov.frame(ts, Math.max(clock.per, ctx.quality.fps ? 1 / ctx.quality.fps : 0));
   }
   // Warm-up: compile everything behind the loading screen, then let shadows, history and streaming settle.
   onProgress(.42, 'light', { to: .86, secs: 3.2 }); const culled = []; scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
@@ -50,6 +53,6 @@ export async function create({ canvas, spawn, firstBench = spawn, onProgress = (
   // Left alone and not being played (no mouse capture, no auto-walk, no input for 25 s): a few frames a second, so the game never hogs the machine.
   let lastInput = performance.now(), lastFrame = 0; const touch = () => { lastInput = performance.now(); }; for (const e of ['mousemove', 'keydown', 'pointerdown', 'wheel', 'focus']) addEventListener(e, touch, { passive: true });
   const resting = (ts) => !flags.full && document.pointerLockElement !== canvas && !player.drift.on && !ctx.track?.awake && !ctx.net?.on && performance.now() - lastInput > 25000 && !(navigator.getGamepads?.().some((g) => g)) && ts - lastFrame < 240;
-  const loop = (ts) => { if (resting(ts)) return; lastFrame = ts; frame(ts); };
+  const loop = (ts) => { if (resting(ts) || ctx.quality.fps && ts - lastFrame < 1000 / ctx.quality.fps - 4) return; lastFrame = ts; frame(ts); };
   return { ctx, failed, frame, start() { renderer.setAnimationLoop(loop); }, stop() { renderer.setAnimationLoop(null); } };
 }

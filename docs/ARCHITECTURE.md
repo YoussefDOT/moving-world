@@ -80,6 +80,12 @@ GPU 12.5 ms at the 95th percentile, CPU 6 ms. Terrain 1.5, grass 3.5, trees 2.2,
 - `ctx.map = { open, on, want, toggle, chart }`. Events: `place`, `survey`, `map-open`, `map-shut`. `ctx.net.me.hold = 'map'` tells friends and your own figure.
 - `W.spare` in src/people is the place in the shared storage buffer for the two arms that hold the map.
 
+## Walks, menus, journeys (src/core/walks.js, src/core/journey.js, src/ui), added 2026-12-28
+- `ctx.walks`: all save states; `.now` is null while visiting a friend, so nothing of one's own is written then. `ctx.journey`: `open(id)`, `begin()`, `visit()`, `home()`, `travel(benchId)`, `put(spot)`. Going anywhere by jump goes through `journey.put`.
+- `ctx.snap()` gives a small picture of the current frame. `ctx.bench` is the id of the named bench one sits on. Events: `bench`, `bench-over`, `travelled`, `walk`, `no-walk`, `net-visit`, `net-arrived`, `net-found`.
+- `input.grab( dx, dy, press )`: while set, what would turn the head goes there instead.
+- `ctx.quality` is set by src/render/quality.js from the settings; the governor still moves the resolution below that.
+
 ## Walking together (src/net, src/people, src/audio/voice.js, server), added 2026-12-27
 See docs/MULTIPLAYER.md. Up to 8 people, host sets the pace, voices and movement go directly between browsers.
 - `ctx.people` draws every person, your own figure too (shadow, reflection, and the right arm while you do something with it). `src/life/walker.js` is only a stand-in when it is missing.

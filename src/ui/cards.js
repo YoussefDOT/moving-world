@@ -1,0 +1,15 @@
+// cards.js - a walk as a photograph on paper: the picture of where one stopped, its name, and what matters about it.
+import { PLACES } from '../map/places.js';
+export const span = (s) => { const m = Math.floor(s / 60); return m < 1 ? 'Just begun' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
+export const share = (k) => (k <= 0 ? '0 %' : k < .01 ? '<1 %' : Math.floor(k * 100) + ' %');
+export const day = (t, now = Date.now()) => { const d = new Date(t), at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? `Today, ${at}` : days === 1 ? `Yesterday, ${at}` : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }) }) + `, ${at}`; };
+/** onOpen( walk, img ). current: this is the one being walked */
+export function createCard({ el, walks, onOpen, sound = () => {} }, r, { current = false, small = false } = {}) {
+  const url = walks.url(r), img = el('img', { alt: '', draggable: false }), photo = el('button', { type: 'button', className: 'photo' }, url ? img : el('span', { className: 'blank', textContent: 'No picture yet' })), name = el('input', { type: 'text', className: 'name', value: r.name, maxLength: 40, spellcheck: false }), data = el('dl', {}), acts = el('div', { className: 'acts' }); if (url) img.src = url;
+  photo.setAttribute('aria-label', current ? `Keep walking: ${r.name}` : `Walk on: ${r.name}`); name.setAttribute('aria-label', 'Name of this walk'); photo.addEventListener('click', () => onOpen(r, url ? img : null));
+  for (const [k, v] of [['Last at', r.place || 'the first bench'], ['Map', `${share(r.share)}, ${r.found} of ${PLACES.length} places`], ['Walked', span(r.secs)], ['Saved', day(r.at)]]) data.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+  name.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') name.value = r.name; name.blur(); } }); name.addEventListener('change', () => { walks.rename(r.id, name.value); name.value = r.name; });
+  const act = (t, fn, cls = '') => { const b = el('button', { type: 'button', textContent: t, className: cls }); b.addEventListener('click', fn); return b; }, card = el('article', { className: 'walk' + (current ? ' current' : '') + (small ? ' small' : '') }, photo, el('div', { className: 'cap' }, name, data, acts));
+  const usual = () => acts.replaceChildren(act('Rename', () => { name.focus(); name.select(); }), act('Copy', () => { sound('quill'); walks.copy(r.id); }), act('Throw away', sure)), sure = () => { acts.replaceChildren(el('span', { textContent: 'Gone for good?' }), act('Keep it', usual), act('Throw it away', async () => { sound('paper'); card.classList.add('gone'); await new Promise((ok) => setTimeout(ok, 380)); walks.remove(r.id); }, 'red')); acts.lastChild.focus(); };
+  usual(); return card;
+}

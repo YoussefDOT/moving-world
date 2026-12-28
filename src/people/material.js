@@ -2,7 +2,7 @@
 // Points come from a storage buffer: three rows per bone, then the points of the cloth. Cloth is drawn as a smooth surface ( uniform cubic B-spline ) through its coarse grid, so the few hundred points the processor moves
 // become soft folds. The place it had in the last frame is worked out the same way, so motion vectors are exact.
 import { CompressedArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, NoColorSpace, PhysicalLightingModel, RED_GREEN_RGTC2_Format, RepeatWrapping, UnsignedByteType, Vector4, DoubleSide } from 'three/webgpu';
-import { Fn, If, abs, attribute, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, floor, fract, fwidth, inverseSqrt, max, mix, normalView, normalize, positionPrevious, positionViewDirection, positionWorld, pow, saturate, select, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, frameId, interleavedGradientNoise, screenCoordinate, abs, attribute, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, floor, fract, fwidth, inverseSqrt, max, mix, normalView, normalize, positionPrevious, positionViewDirection, positionWorld, pow, saturate, select, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { u } from '../core/uniforms.js'; import { CLOTH } from './outfits.js';
 const dec = new TextDecoder(), perObject = (name) => uniform(new Vector4()).onObjectUpdate(({ object }, self) => object.userData[name] ?? self.value);
 export function readWeave(buf) {
@@ -84,5 +84,7 @@ export function createMaterial(S, weave) {
   // thin cloth asks for its light a hand's breadth nearer to the sun, else it would stand in its own shade when the sun is behind it
   const thin = select(is(CLOTH.check), float(.55), select(is(CLOTH.linen), float(.34), float(.05))).mul(hemmed).mul(saturate(wet).mul(-.5).add(1)); m.receivedShadowPositionNode = positionWorld.add(u.sunDir.mul(fabric.mul(saturate(dot(normalize(vN).mul(faceDirection), u.sunDir).negate().mul(4))).mul(.045)).add(u.sunDir.mul(slots[0].w.sub(1))));       // your own arm is drawn where your head is: it must not stand in the shade of your own turban
   m.setupLightingModel = () => new ClothLight({ fuzz: select(is(CLOTH.wool).or(is(CLOTH.stripe)), float(1.0), fabric.mul(.45)).mul(saturate(wet).oneMinus()), thin, soft: fabric });
+  // somebody comes or goes: single points of the picture, another pattern in every one, so the eye sees a soft change
+  { const n = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))), z = lips.z; m.maskNode = z.greaterThanEqual(0).select(n.greaterThanEqual(z), n.lessThan(z.add(1))); }
   return m;
 }

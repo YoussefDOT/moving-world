@@ -4,16 +4,18 @@
 //   A height shows more than a hollow, a rest on a bench more than a height. With every place found the rose of the winds is gilded.
 //   ctx.map = { open 0..1, chart, on, want }     Events: place { id, name, area, count, of }, survey, map-open, map-shut
 import { Color, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3 } from 'three/webgpu'; import { attribute, max, mix, step, texture, uv, varying, vec3 } from 'three/tsl';
-import { Shape, build, still, SIZE } from './sheet.js'; import { Rain } from './rain.js'; import { loadSheets, createPaper } from './page.js'; import { Chart, localStore, whereAmI } from './chart.js'; import { NAMES, PLACES, SHEET, toSheet } from './places.js'; import { BookHands } from './hands.js';
+import { Shape, build, still, SIZE } from './sheet.js'; import { Rain } from './rain.js'; import { loadSheets, createPaper } from './page.js'; import { Chart, whereAmI } from './chart.js'; import { Pick } from './pick.js'; import { storeOf } from '../core/journey.js'; import { NAMES, PLACES, SHEET, toSheet } from './places.js'; import { BookHands } from './hands.js';
 import { MIRROR_LAYER } from '../water/mirror.js'; import { settings } from '../core/settings.js'; import { u } from '../core/uniforms.js';
 const DEG = Math.PI / 180, { sin, cos, exp, tan, max: hi, min: lo, hypot, abs } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 // how it is held: direction from the eye to its middle, how far, how much it leans back; where the eye rests on it
 export const READ = { down: -31.5 * DEG, far: .40, lean: 45 * DEG, look: -29 * DEG, near: .46, up: 1 / .98, shut: 1 / .62, icon: 300, hush: 4 };
 export async function create(ctx) {
-  const P = ctx.player, F = ctx.field; if (!P?.body || !F?.biomes || !ctx.assets) return null; const { events } = ctx, { rig, body } = P, T = await loadSheets(ctx.assets), chart = new Chart({ height: F.height, store: ctx.flags.dev && ctx.flags.x.includes('newmap') ? null : localStore }), shape = new Shape(), rain = new Rain(), pages = createPaper(ctx, T, chart), U = pages.U, W = ctx.modules.people?.W, hands = W?.spare ? new BookHands(W) : null;
+  const P = ctx.player, F = ctx.field; if (!P?.body || !F?.biomes || !ctx.assets) return null; const { events } = ctx, { rig, body } = P, T = await loadSheets(ctx.assets), chart = new Chart({ height: F.height, store: ctx.walks?.mine && !(ctx.flags.dev && ctx.flags.x.includes('newmap')) ? storeOf(ctx.walks, ctx.walks.id) : null }), shape = new Shape(), rain = new Rain(), pages = createPaper(ctx, T, chart), U = pages.U, W = ctx.modules.people?.W, hands = W?.spare ? new BookHands(W) : null, pick = new Pick(ctx, chart, pages);
   const sheet = new Mesh(build(), pages.page); sheet.name = 'map:sheet'; sheet.frustumCulled = false; sheet.castShadow = false; sheet.receiveShadow = true; sheet.matrixAutoUpdate = sheet.matrixWorldAutoUpdate = false; sheet.userData.mirror = false; ctx.scene.add(sheet);
   const S = { p: 0, near: 0, nearT: 0, yaw: 0, curl: 0, air: 0, lean: 0, wave: 0, drip: 0, p0: 0, end: 0, glance: 0, y: 0, vy: 0 }, ax = { x: new Vector3(), y: new Vector3(), z: new Vector3(), p: new Vector3() }, MW = new Matrix4(), MV = new Matrix4(), PR = new Matrix4(), IV = new Matrix4(), q4 = [0, 0, 0, 0], here = [], W12 = new Float32Array(12), snd = (n, g = 1) => { try { ctx.audio?.oneShot?.(n, null, g); } catch { /* sound is optional */ } };
-  const api = ctx.map = { get open() { return S.p; }, chart, on: false, want: false, S, READ, toggle: false };
+  const api = ctx.map = { get open() { return S.p; }, chart, on: false, want: false, S, READ, toggle: false, pick };
+  // a short press while one sits keeps it open: both hands are free to choose a bench. Pressed again, it is put away
+  const K = { was: false, at: 0, off: false }; function pressed(t) { const h = P.input.keys.has('KeyM') || P.input.keys.has('Tab') || !!P.input.mapPad; if (h && !K.was) { K.at = t; K.off = !!K.latch; if (K.latch) { K.latch = false; api.toggle = false; } } else if (!h && K.was) { if (!K.off && P.seated && t - K.at < .3) K.latch = api.toggle = true; K.off = false; } K.was = h; if (K.latch && (!P.seated || !api.toggle)) { K.latch = false; api.toggle = false; } return h && !K.off; }
 
   // ---------------------------------------------------------------- what one finds
   let tick = 0, rest = 0, since = 0, prime = 9, quiet = 0; const tell = (n, area) => events.emit('place', { id: n.id, name: n.name, area, count: chart.found, of: PLACES.length, all: chart.whole });
@@ -47,7 +49,7 @@ export async function create(ctx) {
   const able = () => { const s = P.shadowPose?.state ?? 'walk'; return (s === 'walk' || s === 'sit' || s === 'air' && S.p > 0) && !P.swimming && !P.sliding && !body.lie && body.depth < 1.25 && !ctx.modules.story?.letters?.held && !ctx.net?.me?.act?.id && ctx.net?.me?.hold !== 'glass'; };
   const corner = (n, out) => { let back = 1; for (let k = 0; k <= 6; k++) { shape.at(n ? 1 - k * .055 : k * .055, q4); back = lo(back, q4[1]); } shape.at(n, q4); const s = n ? 1 : -1, g = lerp(.25, 1, shape.open), x = lerp(1, q4[3], g), z = lerp(0, -q4[2], g), l = 1 / hypot(x, z); out[0] = q4[0]; out[1] = lerp(back, q4[1], ss(.55, 1, shape.open)); out[2] = x * l * s; out[3] = z * l * s; out[4] = -z * l; out[5] = x * l; };          // place, outwards, towards the reader: a hand turns only a little with its pleat
   function hold(dt) {
-    const want = api.want = (P.input.keys.has('KeyM') || P.input.keys.has('Tab') || P.input.mapPad || api.toggle) && able(), up = want ? READ.up : -READ.shut, was = S.p; if (!able()) api.toggle = false; S.p = clamp(S.p + up * dt);
+    const h = pressed(performance.now() / 1000), want = api.want = (h || api.toggle) && able() && !ctx.journey?.busy, up = want ? READ.up : -READ.shut, was = S.p; if (!able()) api.toggle = false; S.p = clamp(S.p + up * dt);
     if (want && was === 0) { S.p0 = S.end = rig.pitchT; S.glance = 0; S.yaw = rig.yaw.x; S.near = S.nearT = 0; S.drawn = false; S.curl = .075; S.air = S.lean = 0; hands && (hands.fresh = true); shape.first = true; S.fresh = 2; snd('mapOpen'); events.emit('map-open', api); }
     if (!want && api.on) { S.end = S.glance > .95 && rig.pitchT > READ.look + 13 * DEG ? null : S.p0; snd('mapShut', S.p > .5 ? 1 : .6); events.emit('map-shut', api); } api.on = want;
     if (S.p <= 0) { if (was > 0) { sheet.visible = false; hands?.hide(); if (ctx.net?.me?.hold === 'map') ctx.net.me.hold = ''; } return false; }
@@ -83,6 +85,6 @@ export async function create(ctx) {
   shape.set(1); pages.putShape(shape);
   return { name: 'map', map: api, chart, pages, shape, rain, sheet, hands, T, update(dt) {
     look(dt); if (prime > 0) { prime--; const c = ctx.camera; MW.makeRotationX(-1).setPosition(c.position.x, c.position.y - .2, c.position.z - .6); sheet.matrixWorld.copy(MW); sheet.visible = prime > 0; for (const { m } of small) { m.visible = prime > 0; m.frustumCulled = prime <= 0; if (prime > 0) { m.matrix.copy(MW); m.matrixWorldNeedsUpdate = true; } } hands?.show(prime > 0); U.count.value = 1; if (prime > 0) return; }
-    if (hold(dt)) { pose(dt, ctx.camera); paper(dt); } held(dt);
+    if (hold(dt)) { pose(dt, ctx.camera); paper(dt); } pick.update(dt, api.want && S.p > .8 && P.seat.state === 'seated', ax, S); held(dt);
   }, dispose() { chart.save(); for (const m of [sheet, ...small.map((o) => o.m)]) m.removeFromParent(); hands?.hide(); } };
 }

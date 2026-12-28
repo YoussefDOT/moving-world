@@ -22,7 +22,7 @@ export function createUse( ctx, player ) {
 	function compose( yaw, free ) { const s = subject( yaw, 34 * DEG ); let y = yaw; if ( s && ! free ) { const a = s.az + 14 * DEG, c = s.az - 14 * DEG; y = Math.abs( wrap( a - yaw ) ) < Math.abs( wrap( c - yaw ) ) ? a : c; }
 		let hor = - 90, mean = 0; for ( let d = 12, n = 0; d < 900; d *= 1.32, n ++ ) { const h = world.height( b.p.x - Math.sin( y ) * d, b.p.z - Math.cos( y ) * d ); hor = Math.max( hor, Math.atan2( h - eyeY(), d ) / DEG ); if ( d > 40 && d < 500 ) mean = Math.min( mean, h - eyeY() ); } const above = mean < - 22; seat.compose( y, ( clamp( hor, - 6, 12 ) + ( above ? - 5.2 : 4.0 ) ) * DEG ); }
 	return {
-		look, subject,
+		look, subject, rest: ( s ) => sit( { seat: s } ),
 		// for the small hint: { id, text } of what E would do here
 		usable() { if ( seat.active ) { const t = seat.state === 'seated' && look().thing; if ( t?.seated ) { OUT.id = t.id ?? 'use'; OUT.text = typeof t.text === 'function' ? t.text( player ) : t.text; return OUT; } OUT.id = 'stand'; OUT.text = 'stand up'; return OUT; } if ( b.swimming || b.act.on || b.lie || ! b.grounded ) { const r = look(); if ( ! r.thing ) return null; } const r = look(); if ( r.thing ) { OUT.id = r.thing.id ?? 'use'; OUT.text = typeof r.thing.text === 'function' ? r.thing.text( player ) : r.thing.text ?? 'use'; return OUT; } if ( r.seat ) { OUT.id = 'sit'; OUT.text = r.seat.text ?? 'sit down'; return OUT; } OUT.id = 'ground'; OUT.text = 'sit down here'; return OUT; },
 		act() {

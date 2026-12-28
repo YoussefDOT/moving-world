@@ -74,8 +74,10 @@ export function createPipeline({ renderer, scene, camera, scale = 2 / 3 }) {
   const pipeline = new RenderPipeline(renderer); pipeline.outputColorTransform = false;
   const dbg = { velerr: velErr, velocity: () => vec4(tVel.xy.abs().mul(20), 0, 1), normal: () => vec4(tNormal.rgb, 1), ao: () => vec4(vec3(gtao.getTextureNode().r), 1), depth: () => vec4(vec3(viewDist().div(200)), 1), raw: () => vec4(tHDR.rgb.mul(g.ev), 1) }[flags.view];
   pipeline.outputNode = dbg ? dbg() : vec4(filmGrade({ hdr: lens, ev: g.ev, lift: g.lift, gain: g.gain, pw: g.pow, sat: g.sat, uv: screenUV, px: screenCoordinate.xy, vig: g.vignette, grain: g.grain, seed: g.seed }), 1);
-  let frame = 0;
-  return { pipeline, scenePass, gtao, taa, bloom: bl, lit, get scale() { return scale; },
+  // contact shade and glow can be left out: then their passes are not drawn at all
+  const on = { ao: true, glow: true }; for (const [node, k] of [[gtao, 'ao'], [bl, 'glow']]) { const draw = node.updateBefore.bind(node); let n = 0; node.updateBefore = (f) => { if (on[k] || n < 3) { n++; return draw(f); } }; }
+  const shade = P.aoStrength.value; let frame = 0;
+  return { pipeline, setEffects(ao, glow) { on.ao = ao; on.glow = glow; P.aoStrength.value = ao ? shade : 0; }, scenePass, gtao, taa, bloom: bl, lit, get scale() { return scale; },
     setScale(s) { scale = s; scenePass.setResolutionScale(s); lit.setResolutionScale(s); },
-    render() { if (flags.view === 'velerr') trackCamera(); g.seed.value = (frame = (frame + 1) % 977) * 0.6180339; bl.strength.value = g.bloom.value; bl.threshold.value = 1.1 / g.ev.value; bl.smoothWidth.value = 0.8 / g.ev.value; pipeline.render(); } };
+    render() { if (flags.view === 'velerr') trackCamera(); g.seed.value = (frame = (frame + 1) % 977) * 0.6180339; bl.strength.value = on.glow ? g.bloom.value : 0; bl.threshold.value = 1.1 / g.ev.value; bl.smoothWidth.value = 0.8 / g.ev.value; pipeline.render(); } };
 }

@@ -1,5 +1,18 @@
 # Where Moving World stands (2026-12-28)
 
+## Menus, save states, travelling between benches, graphics (2026-12-28, evening)
+**Save states** ("walks", src/core/walks.js): as many as one likes, in IndexedDB of this browser; the one under way also goes to localStorage every 5 s ( `mw.live` ), because that still works while a page closes. Each has a picture (taken when the menu opens, on a bench, at a new place), its name, last place, share of the map, places found, time walked, date. Copy, rename, throw away. The old single save becomes "First walk" by itself.
+**Title page** (src/ui/title.js) over the living world; a click on a photograph lets it grow until one stands in it (src/ui/veil.js). The old gate page only installs and loads now. `?dev&title` shows it while developing.
+**The menu** is a sheet of the parchment of the map with six tabs: Walk, Friends, Clothes, Graphics, Sound, Controls. Keys 1 to 6 and arrows turn them, Esc closes.
+**Host and join**: Host writes a code of six signs with a pen (src/ui/quill.js, skeleton letters and a broad nib, no font) and copies it. Join takes the six signs, joins by itself at the last one, says so when nobody is there. Both buttons always work. The room server was not changed: the code is the end of a longer room name (src/net/words.js). Links, old ones too, still work.
+**One walk, one map**: guests get the map and benches of the host and add to them; it is stored only on the computer of the host. A guest's own walk is put away and comes back afterwards (src/core/journey.js).
+**Benches**: 19 new ones beside the paths (src/places/benches.js, found with tools/player/bench-find.mjs), 40 with a name in all. Whoever has rested on one has it on the map. On a bench: hold M or press it shortly, move the pen, click: a while later one sits there. Choosing: src/map/pick.js.
+**Clothes** (src/ui/clothes.js): the view turns to a clear spot by itself and back afterwards, one stands there, dragging turns the traveller, outfits go over into each other point by point ( `gone` in src/people ), colours run into the cloth, portraits of the four outfits in the chosen dyes (src/ui/portraits.js), "Surprise me" mixes colours. Test: `node tools/ui/clothes.mjs`.
+**Graphics**: Low, Medium, High, Full (= as before, and the default), or each thing by itself (src/render/quality.js).
+Tests: `node tools/ui/menu.mjs solo` and `pair` (30 s each, need dev/net.vite.config.js and the room server).
+Not checked: how much quicker each level is on a weak computer (only that they switch without errors), a real gamepad and a tablet for choosing benches, how it sounds.
+My choices, ask whether they suit: finds of guests are kept in the host's walk; "A while later" as the way to travel; the names of the tabs.
+
 ## The map (2026-12-28, second piece of work that day)
 Hold M or Tab (View on a gamepad, a button on tablets): the eyes go down and both hands pull a worn parchment open. One can walk with it, look up from it, sit with it. The wheel brings it nearer. Mute moved from M to N.
 The loop: walk, and the land comes onto the paper in colour, along your own way, the next time you open it (drops of ink that run out, wet first, then dry). 24 places stand as question marks until one has been there: then a small drawing and the name are written. 14 areas get their names. A height shows more than a hollow, a rest on a bench shows a wide piece at once. All 24 found: the rose of the winds and the title are gilded.

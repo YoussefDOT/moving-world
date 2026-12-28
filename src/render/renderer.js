@@ -1,5 +1,6 @@
 import { WebGPURenderer, PerspectiveCamera, Scene, PCFShadowMap, NoToneMapping } from 'three/webgpu';
-export const MAX_ROWS = 1080;
+// how many rows of pixels the finished picture has at most. The graphics settings lower it ( quality.js )
+export const picture = { rows: 1080 };
 export async function createRenderer(canvas) {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This world needs WebGPU. Please open it in a recent Chrome.');
@@ -11,7 +12,7 @@ export async function createRenderer(canvas) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.toneMapping = NoToneMapping;
   const camera = new PerspectiveCamera(56, 16 / 9, 0.12, 12000); camera.rotation.order = 'YXZ';
   const scene = new Scene();
-  const resize = () => { const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_ROWS / h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  const resize = () => { const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, picture.rows / h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   resize(); addEventListener('resize', resize);
   return { renderer, scene, camera, resize };
 }

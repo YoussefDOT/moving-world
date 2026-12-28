@@ -80,7 +80,7 @@ export class ClipmapShadowNode extends THREE.ShadowBaseNode {
       const s = l.shadow, first = l.parent === null;
       if ( first ) light.parent.add( l, l.target );
       const still = i === 0 && this._still === true;
-      if ( ! first && ( this._tick + i ) % ( still ? 2 : this.every[ i ] ) !== 0 ) return;   // keep the old matrix together with the old map
+      if ( ! first && ! this._again && ( this._tick + i ) % ( still ? 2 : this.every[ i ] ) !== 0 ) return;   // keep the old matrix together with the old map
       const texel = 2 * this.radii[ i ] / s.mapSize.width;
       this._m.lookAt( this._d, this._c.set( 0, 0, 0 ), THREE.Object3D.DEFAULT_UP ); this._mi.copy( this._m ).invert();
       // the grid of texels hangs on a fixed point of the land close by, not on the middle of the world: when the sun creeps on, it then turns by a hair instead of sliding by a random part of a texel
@@ -91,7 +91,11 @@ export class ClipmapShadowNode extends THREE.ShadowBaseNode {
       l.updateMatrixWorld(); l.target.updateMatrixWorld();
       s.updateMatrices( l ); s.needsUpdate = true;
     } );
+    this._again = false;
   }
+
+  // finer or coarser maps, redrawn more or less often: the graphics settings
+  fineness( size, every ) { this.every = every; this.lights.forEach( ( l, i ) => { const s = l.shadow; if ( s.mapSize.x === size ) return; s.mapSize.setScalar( size ); s.normalBias = 2 * this.radii[ i ] / size * 1.5; this._again = true; } ); }
 
   dispose() { for ( const l of this.lights ) { l.removeFromParent(); l.target.removeFromParent(); } this._nodes.forEach( ( n ) => n.dispose() ); super.dispose(); }
 

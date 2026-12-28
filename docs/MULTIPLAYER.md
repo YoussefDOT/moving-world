@@ -78,7 +78,9 @@ Events: `net-join`, `net-leave`, `net-host`, `net-state`.
 - Reading a map travels in the byte for climbing, which is free while nobody climbs: packets keep their 38 bytes, and an older version simply does not show it.
 - Collisions: every remote person is a moving post in the collider world (`addPerson`), so the walker steers round them by itself. The one who walks is stopped, the one who stands is not pushed.
 - One sky: the host's clock drives wind and waves, the host's machine starts weather. Doors are shared. Small animals are each player's own.
-- Invite: `<page>#walk=<12 letters>`. The part after # never reaches a web server. A reload brings you back to the same walk.
+- Invite: a code of six signs, or `<page>#walk=<code>`. The room on the server is called `mwwalk<code>`; links with twelve letters from before still work. A visit to an empty room ends at once ( `why: 'nobody'` ).
+- Shared map: `hello` carries the whole map of the host ( `map`, `walk` ), later finds go round as `map` notes once a second. Only ever added to, so the order does not matter ( `merge` in src/map/chart.js ).
+- (old form of the link: `<page>#walk=<12 letters>`.) The part after # never reaches a web server. A reload brings you back to the same walk.
 - Names are cut to 24 characters, colours must be `#rrggbb`, every packet is checked. Friends' browsers see each other's internet address, as in every direct call: share links with people you know.
 
 ## The things to do together (`moments.js`)

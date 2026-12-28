@@ -10,7 +10,7 @@ export class Input {
 	constructor( el ) {
 		this.el = el; this.keys = new Set(); this.dx = this.dy = 0; this.avg = 0; this.sens = 1; this.invertY = false;
 		this.locked = false; this.rawOK = true; this.skip = 0; this.escAt = - 1e9; this.selfExit = false; this.edge = new Set(); this.padPrev = [];
-		this.free = false; this.at = { x: null, y: null, id: null, mouse: false };          // free: a browser that cannot capture the mouse ( iPad ). Then the view follows the pointer itself, or a finger that drags
+		this.grab = null; this.free = false; this.at = { x: null, y: null, id: null, mouse: false };          // free: a browser that cannot capture the mouse ( iPad ). Then the view follows the pointer itself, or a finger that drags
 		const on = ( t, n, f ) => t.addEventListener( n, f );
 		on( document, 'pointerlockchange', () => {
 			this.locked = document.pointerLockElement === el; if ( this.locked ) this.free = false; this.skip = 2; this.dx = this.dy = 0;
@@ -31,7 +31,7 @@ export class Input {
 		for ( const n of [ 'pointerup', 'pointercancel' ] ) on( window, n, ( e ) => { if ( e.pointerId === at.id ) lost(); } );
 		on( document, 'pointerout', ( e ) => { if ( ! e.relatedTarget && e.pointerType === 'mouse' ) lost(); } ); on( window, 'blur', lost );
 		// a menu or the front door is open: keys belong to it, the walker rests
-		const busy = () => document.querySelector( '#pause' )?.classList.contains( 'on' ) || document.querySelector( '#cam' )?.classList.contains( 'choose' ) || document.querySelector( '#gate' )?.isConnected && ! document.body.classList.contains( 'walking' );
+		const busy = () => document.querySelector( '#pause.on, #title.on' ) || document.querySelector( '#cam' )?.classList.contains( 'choose' ) || document.querySelector( '#gate' )?.isConnected && ! document.body.classList.contains( 'walking' );
 		on( window, 'keydown', ( e ) => { if ( document.querySelector && busy() || e.metaKey || e.ctrlKey && e.code !== 'ControlLeft' && ! this.keys.has( 'ControlLeft' ) ) return; if ( ! e.repeat ) { this.keys.add( e.code ); this.edge.add( e.code ); } if ( ( this.locked || e.code === 'Tab' ) && ( e.ctrlKey || /^(Space|Tab|Arrow|Quote|Slash)/.test( e.code ) ) ) e.preventDefault(); } );
 		// macOS never sends keyup for keys released while Cmd is held, so Cmd clears everything
 		on( window, 'keyup', ( e ) => { if ( e.key === 'Meta' ) this.keys.clear(); else this.keys.delete( e.code ); } );
@@ -69,6 +69,8 @@ export class Input {
 			if ( Q[ 0 ] || Q[ 1 ] ) { yaw -= Q[ 0 ] * INPUT.padYaw * dt * zoom; pitch -= Q[ 1 ] * INPUT.padPitch * dt * zoom * ( this.invertY ? - 1 : 1 ); padLook = true; }
 			out.trigger = p.buttons[ 7 ].value; this.mapPad = !! p.buttons[ 8 ]?.pressed; run ||= p.buttons[ 10 ].pressed; jump ||= hit( 0 ); use ||= hit( 2 ); up ||= p.buttons[ 0 ].pressed; down ||= p.buttons[ 1 ].pressed; slide ||= p.buttons[ 1 ].pressed; slid ||= hit( 1 ); this.padPrev = p.buttons.map( ( b ) => b.pressed );
 		} else { out.trigger = 0; this.mapPad = false; }
+		// a hand on the map: what would turn the head moves the pen ( src/map/pick.js )
+		if ( this.grab ) { this.grab( - yaw, - pitch * ( this.invertY ? - 1 : 1 ), jump ); yaw = pitch = 0; jump = false; }
 		if ( f < 0 ) f *= MOVE.back; r *= MOVE.strafe;
 		out.f = f; out.r = r; out.jump = jump; out.use = use; out.slide = slide; out.slid = slid; out.up = up; out.down = down; out.yaw = yaw; out.pitch = pitch; out.looked = moved || padLook;
 		out.gait = run ? MOVE.jog : slow ? MOVE.stroll : MOVE.walk + ( MOVE.jog - MOVE.walk ) * out.trigger;   // RT blends walk to jog
