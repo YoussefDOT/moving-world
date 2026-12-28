@@ -1,5 +1,24 @@
 # Where Moving World stands (2026-12-28)
 
+## The map (2026-12-28, second piece of work that day)
+Hold M or Tab (View on a gamepad, a button on tablets): the eyes go down and both hands pull a worn parchment open. One can walk with it, look up from it, sit with it. The wheel brings it nearer. Mute moved from M to N.
+The loop: walk, and the land comes onto the paper in colour, along your own way, the next time you open it (drops of ink that run out, wet first, then dry). 24 places stand as question marks until one has been there: then a small drawing and the name are written. 14 areas get their names. A height shows more than a hollow, a rest on a bench shows a wide piece at once. All 24 found: the rose of the winds and the title are gilded.
+You and your friends stand on it as you are dressed (photographs of the real outfits, one cloth at a time, mixed with the chosen dyes and skin), with an arrow at the feet. Friends see each other read. What one has explored is one's own, in `localStorage` `mw.chart`.
+The sheet bends in the wind of the world and of one's own walking, most at the upper corners, hardly in the middle. Rain, spray and wet sleeves leave dark spots that dry; the ink under them runs a little.
+The user's words on the way: first a notebook, then "scrap the book, lets make it a paper, same texture". No book.
+Code: src/map (index, places, chart, sheet, page, rain, hands), src/ui/found.js. Numbers to turn: `READ` in index.js (how it is held), `LOOK` in chart.js (how far one sees), `HOLD` in hands.js, `weather()` in index.js (wind).
+Drawn by `node tools/map/draw.mjs` (5 s, needs Chrome; look at shots/map/full.png), the travellers by `node tools/map/icons.mjs` (needs dev/people.vite.config.js). After a change of the land, the paths or src/map/places.js: draw again. After a change of the outfits: icons again.
+Tests: `node tools/map/test.mjs` (1 s), `tools/map/play.mjs` (real keys, 45 s), `tools/net/map.mjs` (two browsers, 20 s; both need dev/net.vite.config.js, the second also the room server).
+Cost with the map open: 1 to 3 ms per picture at 1080p, measured while another program used the graphics card.
+Not checked: how the four new sounds sound (paper opening and closing, quill, drop on paper), a real gamepad, a real tablet.
+
+## Big things seen from far away (same day)
+The user said the tower looks bad from afar. It turned into a bare smooth shell at 150 m. Now real stones to 340 m, then a shell with the same ledge, courses, windows, broken rim and weathering. Two courses that stand out of the wall are new, near and far.
+All stone buildings: broad patches and runs of rain in the shader itself (`broad` in dressStone, src/places/kit-stone.js), the same from every distance. Before, the only shading was per stone, and that fades out far away on purpose.
+The Elder Tree showed leaves as large as doors at about 300 m when many other trees were near: one of two code paths ignored its limit (`PX` in src/flora/trees.js). Its leaves no longer count against those of the woods.
+Mill (520 m before) and the lantern house on the island (460 m before) stay visible to 1300 and 1200 m in a simpler form.
+Hands: the wrap of the Scout ends in a clean line, bare wrists run into the sleeves (tools/people/bake.mjs).
+
 ## Slopes and sliding (2026-12-28)
 The user said walking on slopes was too slow both ways. Up: 86 % of the flat pace at 10 degrees, 69 % at 20, 55 % at 30, 44 % at 40 (was 75, 44, 35, 27). Down: never under 68 % (was 42). One line in `gradeSpeed`, src/player/move.js.
 Q (B on a gamepad): a tap is a quick sit, on a slope too. Held on a slope, while falling or while lying after a fall: slide (src/player/slide.js; every number is in `SLIDE` and `RUB` at the top). A and D steer, S brakes, W is a little quicker, Space hops, letting go runs it out. Goes round trunks by itself. From a seat on a slope, holding Q slides on.

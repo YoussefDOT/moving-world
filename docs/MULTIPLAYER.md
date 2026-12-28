@@ -34,7 +34,7 @@ subject = {
   depth: 0,                  // water over the feet, metres
   gait: { moving: false, step: 0, phase: 0, short: 0 },   // same meaning as src/player/gait.js, contact( run ) is a function there
   act: { id: '', t: 0, x: 0, y: 0, z: 0, power: 0 },  // gesture under way: seconds since it began, a target point in the world where it needs one
-  hold: '',                  // '' or 'glass': something carried in the right hand
+  hold: '',                  // '' or 'glass': something carried in the right hand. 'map': reading, a sheet between both hands ( src/map draws it )
   loud: 0,                   // 0 talking, 1 calling out
   talk: 0,                   // voice level now, 0..1 ( written by the voice part )
   away: false,               // window hidden: they sit and wait
@@ -75,6 +75,7 @@ Events: `net-join`, `net-leave`, `net-host`, `net-state`.
 - `server/` is a small Cloudflare Worker with one Durable Object per room. It introduces people, knows who came first (the host) and nothing else. Nothing is stored, nothing is logged. Run it at home with `npm run dev` in `server/` (port 8787).
 - Movement (38 bytes, 20 times a second, 5 when standing) and voices go directly between browsers over WebRTC. When two browsers cannot reach each other for 9 s, their positions go through the server 8 times a second; voices then need a relay (see below).
 - Every browser moves only its own walker. Others are shown about 0.1 to 0.15 s late, which is what keeps them smooth (`motion.js`). Nobody waits for the network.
+- Reading a map travels in the byte for climbing, which is free while nobody climbs: packets keep their 38 bytes, and an older version simply does not show it.
 - Collisions: every remote person is a moving post in the collider world (`addPerson`), so the walker steers round them by itself. The one who walks is stopped, the one who stands is not pushed.
 - One sky: the host's clock drives wind and waves, the host's machine starts weather. Doors are shared. Small animals are each player's own.
 - Invite: `<page>#walk=<12 letters>`. The part after # never reaches a web server. A reload brings you back to the same walk.
@@ -91,4 +92,4 @@ Done on 2026-12-27: server `moving-world-rooms` on the owner's Cloudflare accoun
 
 ## Tests
 With `npm run dev` in `server/` and `node node_modules/vite/bin/vite.js --config dev/net.vite.config.js`:
-`tools/net/room.mjs` (server, 5 s), `motion.mjs` (smoothness on bad networks, 1 s, needs nothing), `walk.mjs [part ..]` (two real browsers), `rough.mjs` (no direct line, server gone, reload, rubbish), `menu.mjs` (menu, dev password), `crowd.mjs [n]` (several browsers), `voice.mjs` (a voice from one to the other), `mic.mjs` (quiet, normal and loud microphones, the test in the menu), `invite.mjs` (the built version from the link to standing beside each other).
+`tools/net/room.mjs` (server, 5 s), `motion.mjs` (smoothness on bad networks, 1 s, needs nothing), `walk.mjs [part ..]` (two real browsers), `rough.mjs` (no direct line, server gone, reload, rubbish), `menu.mjs` (menu, dev password), `crowd.mjs [n]` (several browsers), `voice.mjs` (a voice from one to the other), `mic.mjs` (quiet, normal and loud microphones, the test in the menu), `invite.mjs` (the built version from the link to standing beside each other), `map.mjs` (friends on the map, and seen reading).

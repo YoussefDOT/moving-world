@@ -16,10 +16,12 @@ export const bump = Fn(([t, st]) => {
 const LUMA = vec3(.2126, .7152, .0722);
 
 // old stone and timber. inputs: st (uv node), sa (tone, moss, joint, lichen), sb (layer, damp, hue, sky)
-export function dressStone(m, { A, N, R, u, st, sa, sb, near = null, nz = normalize(normalWorld).y }) {
+export function dressStone(m, { A, N, R, u, noise = null, st, sa, sb, near = null, nz = normalize(normalWorld).y }) {
   const bias = u.mipBias, lf = sb.x.mul(255).add(.5).toVar(), layer = int(lf).toVar(), at = (T, p, l) => texture(T, p).depth(l).bias(bias), a = at(A, st, layer).toVar(), nt = at(N, st, layer).xy.mul(2).sub(1).toVar(), ra = at(R, st, layer).xy.toVar();
   // far off a stone is smaller than a pixel: its own shade must melt into the wall, or it sparkles on every step
-  const own = near ? mix(sa.x, float(.47), smoothstep(55, 170, positionWorld.sub(u.eye).length()).mul(.75)) : sa.x, damp = max(sb.y, u.wetness).toVar(), wood = smoothstep(4.9, 5.1, lf).toVar(), tone = mix(float(.60), float(1.36), own).toVar(), hue = sb.z.sub(.5).mul(2), h = a.a, lum = dot(a.rgb, LUMA).toVar();
+  const mild = near ? mix(sa.x, float(.47), smoothstep(55, 170, positionWorld.sub(u.eye).length()).mul(.75)) : sa.x;
+  // broad weather on top: patches as wide as a room and long runs of rain down the walls. Tied to the place, not to the stone, so a building keeps its face from one step away to the other side of the valley
+  const P = positionWorld, wall = float(1).sub(max(nz, 0)), broad = noise ? texture(noise, vec2(P.x.add(P.z), P.y.add(P.x.sub(P.z).mul(.5))).div(64)).level(0).r.sub(.5).mul(.44).add(texture(noise, vec2(P.x.sub(P.z).add(P.y.mul(.06)).div(16), P.y.div(128))).level(0).g.sub(.52).mul(.52).mul(wall)) : float(0), own = mild.add(broad.mul(smoothstep(4.9, 5.1, sb.x.mul(255).add(.5)).oneMinus())), damp = max(sb.y, u.wetness).toVar(), wood = smoothstep(4.9, 5.1, lf).toVar(), tone = mix(float(.60), float(1.36), own).toVar(), hue = sb.z.sub(.5).mul(2), h = a.a, lum = dot(a.rgb, LUMA).toVar();
   // timber with a hue near 0 is driftwood: bleached to silver by sun and salt
   // old limestone: calm the scan's colour, then give each stone its own value and warmth
   const stone = mix(vec3(lum), a.rgb, .60).mul(vec3(.90, .885, .82)), woodC = mix(mix(vec3(lum).mul(vec3(1.16, 1.05, .92)), a.rgb, .40).mul(1.3), vec3(lum).mul(1.30).add(.004).mul(vec3(2.10, 1.99, 1.80)), smoothstep(.22, .08, sb.z)), base = mix(stone, woodC, wood).mul(tone).mul(vec3(1).add(vec3(.10, .015, -.12).mul(hue))).toVar();
@@ -37,7 +39,7 @@ export function dressStone(m, { A, N, R, u, st, sa, sb, near = null, nz = normal
   m.roughnessNode = mix(mix(tclamp(ra.x.mul(.5).add(.46), 0, 1), .98, mk), float(.32), smoothstep(.45, 1, damp).mul(mk.oneMinus().mul(.8).add(.2)));
   m.aoNode = ra.y.mul(mix(float(.5), float(1), jointV)).mul(sb.w); m.normalNode = bump(mix(mix(nt.mul(1.15), ln, lk.mul(.7)), mn, mk), st); return m;
 }
-export async function loadStone(ctx) { const g = (k) => ctx.assets.array(TEX.map((n) => n + '_' + k)), [A, N, R] = await Promise.all([g('a'), g('n'), g('r')]); return { A, N, R, u: ctx.u }; }
+export async function loadStone(ctx) { const g = (k) => ctx.assets.array(TEX.map((n) => n + '_' + k)), [A, N, R] = await Promise.all([g('a'), g('n'), g('r')]); return { A, N, R, u: ctx.u, noise: ctx.maps?.noise ?? null }; }
 
 export function toGeometry(M) {
   const g = new BufferGeometry(), at = (n, a, k, norm) => g.setAttribute(n, new BufferAttribute(a.slice(0, M.vc * k), k, norm)); at('position', M.p, 3, false); at('normal', M.n, 4, true); at('uv', M.t, 2, false); at('sa', M.a, 4, true); at('sb', M.b, 4, true); if (M.c) at('sc', M.c, 4, true);
@@ -80,10 +82,10 @@ export class StoneKit {
       this.ctx.anchor(g, G.x, G.z, { far: G.far, y: G.y }); this.fars.push({ g, l, from: G.lite }); } }
     return G.mesh = m; }
   // build(W, kit) writes into W. It runs once for the core at load time (W.first true: add colliders there) and once for the skin when the walker comes near.
-  chunk({ x, z, y = this.ground(x, z), r = 10, near = NEAR, far = 700, build, name = '', from = 0, y0 = -1e4, y1 = 1e4, shadow = true, group = null, hide = null }) {   // hide(e) true = the skin cannot be seen from there
+  chunk({ x, z, y = this.ground(x, z), r = 10, near = NEAR, far = 700, build, name = '', from = 0, y0 = -1e4, y1 = 1e4, shadow = true, group = null, hide = null, mat = this.coreMat }) {   // mat: far shells take skinMat, which keeps every tone at every distance. hide(e) true = the skin cannot be seen from there
     let core = null, g = null, W;
     if (group) { const G = this.groups.get(group); W = G.W; W.s = { tone: .5, moss: 0, lichen: 0, damp: 0, hue: .5, layer: 0, sky: 1, vary: 1 }; W.sky = W.T = null; build(W, this); G.builds.push(build); }
-    else { g = new Group(); g.name = 'stone ' + name; W = new Writer({ x, y, z, core: true, ground: this.ground }); W.box = (...a) => this.box(...a); build(W, this); core = new Mesh(toGeometry(W.core), this.coreMat); core.castShadow = shadow; core.receiveShadow = true; g.add(core); this.ctx.anchor(g, x, z, { far, y }); }
+    else { g = new Group(); g.name = 'stone ' + name; W = new Writer({ x, y, z, core: true, ground: this.ground }); W.box = (...a) => this.box(...a); build(W, this); core = new Mesh(toGeometry(W.core), mat); core.castShadow = shadow; core.receiveShadow = true; g.add(core); this.ctx.anchor(g, x, z, { far, y }); }
     const c = { g, core, skin: null, x, y, z, r, near, build, name, y0, y1, from, hide }; this.chunks.push(c); return c;
   }
   start(c) { const W = new Recorder({ x: c.x, y: c.y, z: c.z, ground: this.ground }); W.box = () => {}; c.build(W, this); return W; }

@@ -71,6 +71,15 @@ GPU 12.5 ms at the 95th percentile, CPU 6 ms. Terrain 1.5, grass 3.5, trees 2.2,
 - Prefix long CPU jobs with `nice -n 15`.
 - `--bench` numbers are only comparable within one run while others work: always include `?dev&only=player,sky` as the last url and scale by `2.96 / its frameMs`.
 
+## The map (src/map, src/ui/found.js), added 2026-12-28
+- `places.js` is pure data and shared by the game, the drawing and the tests: the cut of the sheet, 24 places, 14 areas. The number of a name on the drawing is its place in `NAMES` + 1.
+- `public/world/chart/ink.bin` holds six planes, deflated: lines always there, lines only on explored land, names with their small drawings, when each bit of a name is written (0..1), which name a spot belongs to, figures and the question mark. `wash.webp` is the water colour, `paper.webp` the parchment, `people.bin` the travellers (light of each cloth apart, so any dye can be mixed in the shader).
+- `chart.js` knows no pictures: a grid of 256 x 256 squares of 16 m. `data` is the live texture: colour, wetness of the ink, rain.
+- `page.js` works out its own motion vectors in the space of the eye. With the ordinary ones every letter trembles two kilometres from the middle of the world.
+- Thin lines need the mip levels from `inkMips` (root mean square instead of average), else they turn to mist when the map is small on the screen.
+- `ctx.map = { open, on, want, toggle, chart }`. Events: `place`, `survey`, `map-open`, `map-shut`. `ctx.net.me.hold = 'map'` tells friends and your own figure.
+- `W.spare` in src/people is the place in the shared storage buffer for the two arms that hold the map.
+
 ## Walking together (src/net, src/people, src/audio/voice.js, server), added 2026-12-27
 See docs/MULTIPLAYER.md. Up to 8 people, host sets the pace, voices and movement go directly between browsers.
 - `ctx.people` draws every person, your own figure too (shadow, reflection, and the right arm while you do something with it). `src/life/walker.js` is only a stand-in when it is missing.

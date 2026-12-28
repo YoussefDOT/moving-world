@@ -10,6 +10,7 @@ export const SOUNDS = {
   // body on land
   brushGrass: near(-32, { keep: 6, wet: .06 }), brushStems: near(-31, { keep: 6, wet: .06 }), brushLeaves: near(-28, { keep: 4, wet: .08 }), packCreak: near(-41, { keep: 12, wet: .03 }), cloth: near(-45, { keep: 16, wet: .02 }), breathIn: near(-44, { keep: 7, wet: .02 }), breathOut: near(-43, { keep: 7, wet: .02 }), gasp: near(-33, { wet: .05 }),
   sitGrass: near(-31, { keep: 2 }), sitWood: near(-30, { keep: 2 }), landSoft: near(-24, { keep: 3 }), slide: near(-27, { keep: 3 }), scree: near(-25, { keep: 3, wet: .25 }), twig: near(-30, { keep: 3 }),
+  mapOpen: near(-32, { wet: .05, keep: 3 }), mapShut: near(-33, { wet: .05, keep: 2 }), dropPaper: near(-36, { wet: .04, keep: 6 }), quill: near(-39, { wet: .04, keep: 5 }),
   // things in the world
   plop: at(-31, 3, { bus: 'water', keep: 4 }), drip: at(-30, 3, { bus: 'inside', wet: .8, model: 'HRTF', keep: 6 }), pebble: at(-32, 3, { keep: 3 }), doorCreak: at(-30, 2.5), latch: at(-28, 2), doorShut: at(-26, 3), jettyCreak: at(-35, 3, { keep: 4, bus: 'water' }), ropeCreak: at(-38, 3, { keep: 3, bus: 'water' }), branchCreak: at(-35, 8, { keep: 3, wet: .5 }),
   // shared moments: placed like everything other people do ( others.js ), also when they are your own hands

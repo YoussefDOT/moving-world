@@ -74,13 +74,13 @@ export async function create( ctx, opts = {} ) {
   const W = new Float32Array( 4 ), noWind = ( x, z, t, k ) => { const g = .5 + .5 * Math.sin( ( x * .8 + z * .6 ) * .045 - t * .33 ), e = .5 + .5 * Math.sin( ( x * .6 - z * .8 ) * .11 - t * .71 + 1.7 ), s = ( .1 + .55 * g * g + .18 * e ); W[ k ] = .8 * s; W[ k + 1 ] = .6 * s; };
   const windAt = ( x, z, t, k ) => { const w = ctx.wind?.sample?.( x, z, t ); if ( w ) { const g = w.u * .13; W[ k ] = g * w.dx; W[ k + 1 ] = g * w.dz; } else noWind( x, z, t, k ); };
 
-  const fr = new Frustum(), vp = new Matrix4(), I = lib.inst, right = new Vector3(), up = new Vector3(), sun = new Vector3(); let ni = 0; const stats = { near: 0, cards: 0, tris: 0, shadowTris: 0, px: 3, inst: 0, cpu: 0, warm: 0 };
+  const fr = new Frustum(), vp = new Matrix4(), I = lib.inst, right = new Vector3(), up = new Vector3(), sun = new Vector3(); let ni = 0; const stats = { giant: 0, near: 0, cards: 0, tris: 0, shadowTris: 0, px: 3, inst: 0, cpu: 0, warm: 0 };
   const visible = ( x, y, z, r ) => { const P = fr.planes; for ( let i = 0; i < 4; i ++ ) { const p = P[ i ], q = p.normal; if ( q.x * x + q.y * y + q.z * z + p.constant < - r ) return false; } return true; };
   const record = ( x, y, z, s, sy, cy, a, b, vid, tint, ls, top ) => { if ( ni >= lib.cap ) return - 1; const o = ni * 16; I[ o ] = x; I[ o + 1 ] = y; I[ o + 2 ] = z; I[ o + 3 ] = s; I[ o + 4 ] = sy; I[ o + 5 ] = cy; I[ o + 6 ] = a; I[ o + 7 ] = b; I[ o + 8 ] = W[ 0 ]; I[ o + 9 ] = W[ 1 ]; I[ o + 10 ] = W[ 2 ]; I[ o + 11 ] = W[ 3 ]; I[ o + 12 ] = vid; I[ o + 13 ] = tint; I[ o + 14 ] = ls; I[ o + 15 ] = top; return ni ++; };
   // a window [lo, hi) of ranks inside a run of n records of model v that starts at record base ( sorted by rank )
   const lower = ( R, i, j, r ) => { while ( i < j ) { const m = ( i + j ) >> 1; if ( R[ m ] < r ) i = m + 1; else j = m; } return i; };
   const emit = ( mesh, kind, v, base, n, lo, hi, inst ) => {
-    if ( hi <= lo || hi <= 0 ) return; const K = LEAF_KIND[ kind ], R = v.rank; let s = lo <= 0 ? base : lower( R, base, base + n, lo * 65535 ); const e = hi >= 1 ? base + n : lower( R, s, base + n, hi * 65535 + 1 );
+    if ( hi <= lo || hi <= 0 ) return; const K = LEAF_KIND[ kind ], R = v.rank; let s = lo <= 0 ? base : lower( R, base, base + n, lo * 65535 ); const e = hi >= 1 ? base + n : lower( R, s, base + n, hi * 65535 + 1 ); if ( v.sp.noImpostor ) stats.giant += ( e - s ) * K.I / 3;
     for ( ; s < e; s += K.n ) mesh.draw( Math.min( K.n, e - s ) * K.I, 1, 0, ( v.leafBase + s ) * K.K, inst );
   };
   // thick tubes from the round version, thin ones from the simple one, twigs below minR not at all
@@ -99,7 +99,8 @@ export async function create( ctx, opts = {} ) {
     windAt( x, z, u.time.value, 0 ); windAt( x, z, u.timePrev.value, 2 );
     const b = record( x, y, z, s, sy, cy, 0, 0, v.id, tint, 1, 2 ); if ( b < 0 ) return; const db = Math.max( 1, v.sp.noImpostor ? Math.hypot( x - ex, z - ez ) - 4 : d - v.half * s * .6 ); barkDraw( bark, v, db * .0075 / s, db / F * ( d > 25 ? 1 : .7 ) / s, b ); if ( ! v.count ) return;
     const seen = v.low || v.sp.noImpostor ? 1 : ( T[ o + 7 ] += ( behind( x, y + v.crownY * s, z, v.R * s * .72, v.crownH * s * .9, v.shut ) - T[ o + 7 ] ) * ( stats.warm < 20 ? 1 : .06 ) ), gone = ( 1 - sat( ( d / ( v.swap * s ) - .955 ) / .045 ) ) * ( .3 + .7 * Math.min( 1, seen * 4 ) ) * ( v.sp.noImpostor ? sat( ( 2040 - Math.max( Math.abs( x - ex ), Math.abs( z - ez ) ) ) / 140 ) : 1 );
-    const C = v.meta.clusters, g0 = ( v.sp.noImpostor ? Math.min( d > 300 ? 1.35 : 2.1, stats.px ) : stats.px ) * ( d - v.R * s * .4 ) / ( sz * F );
+    const PX = v.sp.noImpostor ? Math.min( d > 300 ? 1.7 : 2.3, stats.px ) : stats.px;                     // the giant never pays for a busy wood with leaves as big as doors
+    const C = v.meta.clusters, g0 = PX * ( d - v.R * s * .4 ) / ( sz * F );
     if ( d > Math.max( 22, v.R * s * 2.4 ) && shareFor( v, g0 ) * gone < v.meta.far / v.count ) {
       const share = shareFor( v, g0 ), lx = ( ( ex - x ) * cy - ( ez - z ) * sy ) / d * .707, lz = ( ( ex - x ) * sy + ( ez - z ) * cy ) / d * .707;                                                  // towards the eye, in the frame of the tree
       for ( let q = 0; q < 4; q ++ ) { const a = v.quarters[ q ], n = v.quarters[ q + 1 ] - a; if ( n > 0 ) leafLod( v, a, n, share, gone * ( v.back + ( 1 - v.back ) * sat( ( q & 1 ? lx : - lx ) + ( q & 2 ? lz : - lz ) + .75 ) ), g0, d, sz, F, x, y, z, s, sy, cy, tint ); }
@@ -108,7 +109,7 @@ export async function create( ctx, opts = {} ) {
     const hx = ( ex - x ) / d, hz = ( ez - z ) / d, outside = Math.hypot( ex - x, ez - z ) > v.R * s ? 1 : 0;
     for ( let k = 0; k < C.length; k ++ ) {
       const c = C[ k ], ax = ( c[ 2 ] * cy + c[ 4 ] * sy ) * s, az = ( c[ 4 ] * cy - c[ 2 ] * sy ) * s, cx = x + ax, cz = z + az, yy = y + c[ 3 ] * s, r = c[ 5 ] * s; if ( ! visible( cx, yy, cz, r ) ) continue;
-      const dc = Math.max( .4, Math.hypot( cx - ex, yy - ey, cz - ez ) - r * .55 ), g = stats.px * dc / ( sz * F ), face = sat( ( ax * hx + az * hz ) / ( v.R * s ) * 1.6 + 1 );                     // the far side of a crown is seen through its near side
+      const dc = Math.max( .4, Math.hypot( cx - ex, yy - ey, cz - ez ) - r * .55 ), g = PX * dc / ( sz * F ), face = sat( ( ax * hx + az * hz ) / ( v.R * s ) * 1.6 + 1 );                     // the far side of a crown is seen through its near side
       leafLod( v, c[ 0 ], c[ 1 ], shareFor( v, g ), outside ? gone * ( v.back + ( 1 - v.back ) * face ) : gone, g, dc, sz, F, x, y, z, s, sy, cy, tint );
     }
   }
@@ -192,11 +193,11 @@ export async function create( ctx, opts = {} ) {
     for ( let k = 0; k < nn; k ++ ) { const i = near2[ k ]; drawTree( i, ex + wrapd( T[ i * 8 ] - ex ), ez + wrapd( T[ i * 8 + 2 ] - ez ), Math.max( .5, Math.sqrt( nearD[ k ] ) ), F ); }
     // the nearest cards get true depth, unless the crowns in front hide most of them
     for ( let k = 0; k < nc; k ++ ) { const i = close[ k ], o = i * 8, v = V[ T[ o + 5 ] ], s = T[ o + 3 ], open = behind( ex + wrapd( T[ o ] - ex ), T[ o + 1 ] + v.crownY * s, ez + wrapd( T[ o + 2 ] - ez ), v.R * s * .85, v.crownH * s, 0 ), l = open > .3 && near.n < near.cap ? near : farL; if ( l.n < l.cap ) l.ids[ l.n ++ ] = i; }
-    for ( let g = 0; g < giants.length; g ++ ) { const i = giants[ g ], o = i * 8, v = V[ T[ o + 5 ] ], s = T[ o + 3 ], dx = wrapd( T[ o ] - ex ), dz = wrapd( T[ o + 2 ] - ez ), dy = T[ o + 1 ] + v.cy * s - ey; if ( visible( ex + dx, ey + dy, ez + dz, v.half * s * 1.3 ) ) drawTree( i, ex + dx, ez + dz, Math.max( .5, Math.hypot( dx, dy, dz ) ), F ); }
+    stats.giant = 0; for ( let g = 0; g < giants.length; g ++ ) { const i = giants[ g ], o = i * 8, v = V[ T[ o + 5 ] ], s = T[ o + 3 ], dx = wrapd( T[ o ] - ex ), dz = wrapd( T[ o + 2 ] - ez ), dy = T[ o + 1 ] + v.cy * s - ey; if ( visible( ex + dx, ey + dy, ez + dz, v.half * s * 1.3 ) ) drawTree( i, ex + dx, ez + dz, Math.max( .5, Math.hypot( dx, dy, dz ) ), F ); }
     if ( stats.warm < 12 && N ) { for ( const m of [ ...leaves, bark ] ) if ( ! m.n ) m.draw( 6, 1, 0, 0, 0 ); for ( const m of imp.main ) if ( ! m.list.n ) m.list.ids[ m.list.n ++ ] = 0; }         // every pipeline is built behind the loading screen
     stats.tris = bark.tris; for ( const m of leaves ) { m.end(); stats.tris += m.tris; } bark.end(); for ( const m of imp.main ) imp.flush( m ); stats.cards = near.n + farL.n + low.n; stats.cardsNear = near.n;
     shadows(); stats.inst = ni; if ( ni ) { lib.instAttr.clearUpdateRanges(); lib.instAttr.addUpdateRange( 0, ni * 16 ); lib.instAttr.needsUpdate = true; }
-    const target = tune.budget * q, over = stats.tris / target; stats.px = tune.px || Math.min( 10, Math.max( 2.4, stats.px * ( 1 + Math.min( .5, dt ) * ( over > 1 ? Math.min( 2, over - 1 ) * 1.2 : over < .85 ? - .25 : 0 ) ) ) );
+    const target = tune.budget * q, over = ( stats.tris - stats.giant ) / target; stats.px = tune.px || Math.min( 10, Math.max( 2.4, stats.px * ( 1 + Math.min( .5, dt ) * ( over > 1 ? Math.min( 2, over - 1 ) * 1.2 : over < .85 ? - .25 : 0 ) ) ) );
     stats.cpu += ( performance.now() - t - stats.cpu ) * .05;
   }
 

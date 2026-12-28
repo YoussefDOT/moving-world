@@ -12,7 +12,7 @@ export async function create(ctx) {
 function mill(ctx, kit, field, slots) {
   const f = frame(723.7, 409.5, 0), g = kit.ground, ly = field.water(724, 418)?.y ?? 26, W2 = 3.3, D2 = 2.9, T = .62, F = Math.max(ly + .62, g(721, 408), g(726, 408)) + .06, ay = ly - .28 + 2.1, rn = rng(404), at = (d, q) => f.at(d, q), low = -1.9;
   const axleU = W2 + (724.8 - 723.7), door = { u0: 1.55, u1: 2.5, v0: 0, v1: 2.02, lintel: .30 };
-  kit.group('mill', { x: f.x, z: f.z, y: F, far: 520 });
+  kit.group('mill', { x: f.x, z: f.z, y: F, far: 1300, lite: 420 });
   const part = (d, q, r, build) => { const p = at(d, q); kit.chunk({ name: 'mill', group: 'mill', x: p[0], z: p[1], y: F, r, build }); };
   // four walls on the same beds, bonded at the corners: 1 south and 2 north run through, 3 west and 4 east meet them
   const WALL = { 1: [-D2 + T / 2, -W2, -D2 + T / 2, W2, (u, l) => 2.5 - 1.2 * smooth(l * .55, l * .1, u) + .5 * smooth(l - 1, l, u), [{ u0: axleU - .26, u1: axleU + .26, v0: ay - F - .28, v1: ay - F + .28, lintel: .20, sill: true, jamb: .2 }, { u0: 1.25, u1: 1.95, v0: .95, v1: 1.75, lintel: .22, sill: true }]],
@@ -43,7 +43,7 @@ function mill(ctx, kit, field, slots) {
   for (const z of [-wide, wide]) { for (let i = 0; i < 16; i++) { const a = (i + .5) / 16 * 2 * PI, r = R - .36; W.timber({ x: Math.cos(a) * r, y: Math.sin(a) * r, z, hx: r * Math.tan(PI / 16) + .03, hy: .10, hz: .035, roll: a + PI / 2, seed: i + 40, tone: .12 + (i % 3) * .03, step: 1 }); } for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI + .2; W.timber({ x: Math.cos(a) * (R - .36) / 2, y: Math.sin(a) * (R - .36) / 2, z: z * .93, hx: (R - .36) / 2, hy: .055, hz: .045, roll: a, seed: i + 60, step: 1 }); } }
   for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; W.timber({ x: Math.cos(a) * (R - .22), y: Math.sin(a) * (R - .22), z: 0, hx: .24, hy: .022, hz: wide + .06, roll: a, seed: i + 80, tone: .10 + (i % 4) * .04, step: 1, bevel: .006 }); }
   for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 2 * PI, r = .78; W.timber({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: -1.62, hx: r * Math.tan(PI / 12) + .02, hy: .075, hz: .05, roll: a + PI / 2, seed: i + 110, tone: .3, step: 1 }); } for (let i = 0; i < 4; i++) W.timber({ x: 0, y: 0, z: -1.62, hx: .76, hy: .05, hz: .035, roll: i * PI / 4, seed: i + 130, tone: .28, step: 1 }); for (let i = 0; i < 26; i++) { const a = i / 26 * 2 * PI; W.log([Math.cos(a) * .80, Math.sin(a) * .80, -1.72], [Math.cos(a) * .80, Math.sin(a) * .80, -1.90], .026, .022, { seed: i, seg: 6, layer: LAYER.plank, tone: .5 }); }
-  const m = new Mesh(toGeometry(W.skin), kit.skinMat); m.name = 'mill wheel'; m.castShadow = m.receiveShadow = true; ctx.anchor(m, 724.8, 413.1, { far: 420, y: ay }); if (kit.world) { kit.box(724.8, 413.1, 1.9, .5, 0, ly - .5, ay + 1.6, false, 0, WOOD); } ctx.millWheel = { x: 724.8, y: ay, z: 413.1, r: R, level: ly }; return m;
+  const m = new Mesh(toGeometry(W.skin), kit.skinMat); m.name = 'mill wheel'; m.castShadow = m.receiveShadow = true; ctx.anchor(m, 724.8, 413.1, { far: 1300, y: ay }); if (kit.world) { kit.box(724.8, 413.1, 1.9, .5, 0, ly - .5, ay + 1.6, false, 0, WOOD); } ctx.millWheel = { x: 724.8, y: ay, z: 413.1, r: R, level: ly }; return m;
 }
 
 // ------------------------------------------------------------------ the Cool Room

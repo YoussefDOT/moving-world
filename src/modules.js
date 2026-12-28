@@ -1,5 +1,5 @@
 import { flags } from './core/config.js'; import { settings } from './core/settings.js';
-const files = import.meta.glob(['./player/index.js', './core/stub.js', './world/{field,maps,wind,terrain}.js', './sky/index.js', './flora/{trees,grass,plants}.js', './water/index.js', './places/index.js', './people/index.js', './life/index.js', './audio/index.js', './net/index.js', './story/index.js', './track/index.js', './ui/index.js']);
+const files = import.meta.glob(['./player/index.js', './core/stub.js', './world/{field,maps,wind,terrain}.js', './sky/index.js', './flora/{trees,grass,plants}.js', './water/index.js', './places/index.js', './people/index.js', './life/index.js', './audio/index.js', './net/index.js', './story/index.js', './map/index.js', './track/index.js', './ui/index.js']);
 const file = (p) => async () => { if (!files[p]) throw new Error(`${p} is not built yet`); return files[p](); };
 // Order matters: later modules may use what earlier ones put on ctx. `world: true` needs baked data and is skipped with ?stub.
 export const MODULES = [
@@ -17,6 +17,7 @@ export const MODULES = [
   { name: 'audio', load: file('./audio/index.js') },
   { name: 'net', load: file('./net/index.js') },
   { name: 'story', world: true, load: file('./story/index.js') },
+  { name: 'map', world: true, load: file('./map/index.js') },
   { name: 'track', when: () => settings.dev, load: file('./track/index.js') },   // camera hands: switched off for now, see the dev password in src/ui/dev.js
   { name: 'ui', load: file('./ui/index.js') },
 ];
