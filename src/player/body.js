@@ -17,14 +17,14 @@ export class Body {
 		// what the rest of the walker reads: 0..1 unless noted
 		this.climb = 0; this.sliding = false; this.slideV = 0; this.soft = 0; this.head = 9; this.duck = 0; this.squeezed = 0; this.exact = false; this.swimming = false; this.wantSwim = false; this.lie = 0; this.lieT = 0; this.lag = 0; this.slope = 0; this.along = 0; this.slipped = 0; this.edge = 0;
 		this.act = { on: false, over: false, t: 0, T: 1, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, yt: 0, vx: 0, vz: 0, ux: 0, uy: 0, uz: 0, out: false, rise: 0, k: 0, rescue: false };
-		this.swim = null; this.plants = 0; this.ctl = { look: { x: 0, y: 0, z: - 1 }, up: false, down: false };
+		this.swim = null; this.slide = null; this.coast = 0; this._run = { x: 0, z: 0 }; this.plants = 0; this.ctl = { look: { x: 0, y: 0, z: - 1 }, up: false, down: false };
 		this._rad = new Crit( 12, MOVE.radius ); this._skirt = new Crit( 9 ); this._avoid = new Crit( 9 ); this._avoidA = 0; this._skirtT = 0; this._side = 1; this._push = 0; this._bankT = 0; this.calm = false; this._slideT = 0; this._slipT = 3; this._sqT = 0; this._edgeT = 0; this._n = 0;
 		this._moving = 0; this._w = { c0: null, a0: 0, on: false, nx: 0, nz: 0, top: 0, bot: 0, thin: false, gap: 9, opp: 1, c: null }; this._o = { x: 0, z: 0 };
 		this._stuck = { t: 0, tried: 0, x: 0, z: 0, assist: 0, n: 0, crumbs: new Float64Array( CRUMBS * 4 ), head: 0, len: 0, rescues: 0 };
 	}
 	// wish: { x, z } world-space, length 0..1.  gait: target m/s. ctl: { look: unit vector, up, down } for water
 	update( dt, wish, gait, jumpPressed, ctl = this.ctl ) {
-		this.ctl = ctl; this.landed = 0; this.launched = false; this.moved = 0; this.slipped = 0; this.landAge = 0;
+		this.ctl = ctl; this.landed = 0; this.launched = false; this.moved = 0; this.slipped = 0; this.landAge = 0; if ( this.slide ) this.slide.bump = 0;
 		if ( this.frozen ) { this.v.x = this.v.z = this.a.x = this.a.z = 0; this.speed = this.gspeed = 0; this.wantMove = false; this.exact = true; this.sliding = false; this.climb = 0; return; }
 		if ( jumpPressed ) this.jumpBuf = MOVE.buffer;
 		const n = Math.max( 1, Math.ceil( dt / HMAX - 1e-6 ) ), h = dt / n; for ( let i = 0; i < n; i ++ ) { if ( this.landed ) this.landAge += h; this.sub( h, wish, gait ); }
@@ -34,7 +34,7 @@ export class Body {
 		const { p, v, a, world: W } = this; W.focus( x, z ); let at = null; if ( y !== undefined && ! ( this.water( x, z ) > y + .5 && W.height( x, z ) < y + .5 ) ) at = W.stand( x, z, y ); if ( at ) { x = at.x; z = at.z; y = at.y; } p.x = x; p.z = z; W.locate( x, z, y ); if ( at ) W.layer = at.layer; const land = W.height( x, z ), wet = this.water( x, z ); let g = W.support( x, z, y === undefined ? wet > land ? wet + 3.2 : land + 1.6 : y + .6 );
 		// that spot may be inside a foundation, a wall or a rock: then the nearest place with room for a body
 		if ( y === undefined ) { const n = W.contacts( x, z, g.y + .5, g.y + 1.55, .12 ); let shut = W.ceiling( x, z, g.y, .1 ) - g.y < 1.4; for ( let i = 0; i < n; i ++ ) if ( W.hits[ i ].depth > .08 && ! W.hits[ i ].c?.door ) shut = true; if ( shut ) { const o = W.stand( x, z, g.y + .9, 6, true ); if ( o ) { p.x = x = o.x; p.z = z = o.z; W.layer = o.layer; g = W.support( x, z, o.y + .3 ); } } }
-		 p.y = g.y; copy( this.ground, g ); v.x = v.z = a.x = a.z = this.vy = 0; this.grounded = true; this.act.on = false; this.lie = 0; this.sliding = false; this.swimming = false; this.squeezed = this._sqT = this._push = this._skirtT = this._slideT = this.climb = this.duck = 0; this.head = 9; this._rad.set( MOVE.radius ); this._skirt.set( 0 ); this.dipT = - 1; this.jumpBuf = 0; this.fallY = p.y;
+		 p.y = g.y; this.slide?.stop(); this.coast = 0; copy( this.ground, g ); v.x = v.z = a.x = a.z = this.vy = 0; this.grounded = true; this.act.on = false; this.lie = 0; this.sliding = false; this.swimming = false; this.squeezed = this._sqT = this._push = this._skirtT = this._slideT = this.climb = this.duck = 0; this.head = 9; this._rad.set( MOVE.radius ); this._skirt.set( 0 ); this.dipT = - 1; this.jumpBuf = 0; this.fallY = p.y;
 		const lvl = this.water( x, z ); this.depth = Math.max( 0, lvl - p.y ); const q = this.swim; if ( q ) { q.active = q.under = false; q.mantle = null; q.sigma = q.dive = q.air = 0; if ( this.depth > 1.5 ) { p.y = lvl - 1.56; this.grounded = false; this.depth = 1.56; } }
 		const s = this._stuck; s.x = x; s.z = z; s.t = s.tried = s.assist = s.len = 0;
 	}
@@ -42,15 +42,19 @@ export class Body {
 	thaw() { this.frozen = false; copy( this._g, this.world.support( this.p.x, this.p.z, this.p.y + .5 ) ); this.ground = this._g; if ( Math.abs( this._g.y - this.p.y ) < .5 ) this.p.y = this._g.y; this.grounded = true; this.vy = 0; this.fallY = this.p.y; const s = this._stuck; s.x = this.p.x; s.z = this.p.z; s.t = s.tried = 0; }
 	// the whole world moved by (dx, dz): 4096 m jumps of the torus
 	shift( dx, dz ) { const { p, act: A, _stuck: s } = this; p.x += dx; p.z += dz; A.x0 += dx; A.x1 += dx; A.z0 += dz; A.z1 += dz; s.x += dx; s.z += dz; for ( let i = 0; i < CRUMBS; i ++ ) { s.crumbs[ i * 4 ] += dx; s.crumbs[ i * 4 + 1 ] += dz; } const m = this.swim?.mantle; if ( m ) { m.x0 += dx; m.x1 += dx; m.z0 += dz; m.z1 += dz; } }
+	take( s ) { copy( this.ground, s ); }
+	// out of a slide and onto the feet at speed: the legs run it out over a second or two, nobody stops dead
+	runOut( wish ) { const v = Math.hypot( this.v.x, this.v.z ), r = this._run; if ( v < MOVE.walk * 1.1 || this.swimming ) { this.coast = 0; return wish; } if ( Math.hypot( wish.x, wish.z ) > .3 ) return wish; r.x = this.v.x / v * .7; r.z = this.v.z / v * .7; return r; }
 	water( x, z ) { return this.world.layer >= 0 ? - Infinity : this.world.waterY( x, z ); }
 
 	sub( h, wish, gait ) {
 		const { p, v, a, world: W, ground: g, _w: w } = this, ox = p.x, oz = p.z; this._n ++;
-		if ( this.lie ) return this.stepLie( h, wish );
+		if ( this.lie && ! this.slide?.wakes() ) return this.stepLie( h, wish );
 		if ( this.act.on ) return this.stepAct( h );
-		const len = Math.min( 1, Math.hypot( wish.x, wish.z ) ); this.wantMove = len > 0.02;
+		if ( this.coast ) wish = this.runOut( wish ); const len = Math.min( 1, Math.hypot( wish.x, wish.z ) ); this.wantMove = len > 0.02;
 		const lvl = this.level = this.water( p.x, p.z ); this.depth = Math.max( 0, lvl - p.y );
 		if ( this.swim ) { if ( this.swim.mantle || this.depth > ( this.swim.active ? MOVE.ashore : MOVE.afloat ) ) return this.stepSwim( h, wish, gait ); if ( this.swim.active ) this.leaveSwim(); }
+		if ( this.slide?.step( h, wish ) ) return;
 		this.exact = ! this.grounded;
 		// ---- 1. what is under us: slope and grip
 		let gx = g.gx, gz = g.gz; const land = g.kind === - 1, rock = g.kind === 2 || g.kind === 3, st = this._stuck;
@@ -69,7 +73,7 @@ export class Body {
 		} else { this._skirt.step( 0, h ); this._avoid.step( 0, h ); }
 		this.along = along; this.climb += ( ( this.grounded && this.wantMove ? smooth( 24, 40, along ) : 0 ) - this.climb ) * ( 1 - Math.exp( - 4 * h ) );
 		if ( this.depth > .35 && W.flow && this.grounded ) { const U = W.flow( p.x, p.z ), k = .55 * clamp( ( Math.hypot( U.x, U.z ) * this.depth - .35 ) / .9, 0, 1 ); tx += U.x * k; tz += U.z * k; }   // the river tugs
-		if ( ! this.grounded ) { rate = MOVE.wAir; if ( ! this.wantMove ) { tx = v.x; tz = v.z; } } else if ( this.depth > 0.15 ) rate = lerp( rate, MOVE.wWater, smooth( 0.15, 0.8, this.depth ) );
+		if ( ! this.grounded ) { rate = MOVE.wAir; if ( ! this.wantMove ) { tx = v.x; tz = v.z; } } else if ( this.coast ) rate = 1.9; else if ( this.depth > 0.15 ) rate = lerp( rate, MOVE.wWater, smooth( 0.15, 0.8, this.depth ) );
 		// ---- 3. velocity and distance along the slope
 		const hold = up ? Math.max( let_, climb ) : let_, sliding = this.grounded && ( land || rock || g.kind === 1 && steep > .5 ) && th > hold + ( this.sliding ? - 2 : 1 ); this._slideT = clamp( this._slideT + ( sliding ? h : - h ), 0, .16 ); if ( ! this.sliding && this._slideT > .12 ) this.sliding = true; else if ( this.sliding && ( this._slideT <= 0 || ! this.grounded ) ) this.sliding = false;
 		const now = Math.hypot( v.x, v.z ), gv = now > .02 ? ( gx * v.x + gz * v.z ) / now : 0, ch = this.grounded ? 1 / Math.sqrt( 1 + gv * gv ) : 1; let ex, ez;
@@ -97,7 +101,7 @@ export class Body {
 			this.airT += h; this.slopeV = 0; const gy = this.vy > 0 || ! this.jumped || this.fallY - p.y > .7 ? MOVE.gUp : MOVE.gDown, y0 = p.y; p.y += this.vy * h - 0.5 * gy * h * h; this.vy -= gy * h; this.fallY = Math.max( this.fallY, p.y );
 			if ( this.vy > 0 && W.ceiling( p.x, p.z, y0 ) < p.y + 1.82 ) { p.y = y0; this.vy = 0; }
 			if ( this.jumpBuf > 0 && this.airT < MOVE.coyote && this.vy <= 0 && this.dipT < 0 && ! this.jumped ) { this.dipT = 0; this.vyJump = Math.sqrt( 2 * MOVE.gUp * MOVE.jumpH ); }
-			if ( p.y <= s.y && this.vy <= 0 ) { this.landAge = Math.min( h, ( s.y - p.y ) / Math.max( .1, - this.vy ) ); this.drop = this.fallY - s.y; p.y = s.y; this.landed = Math.max( this.landed, - this.vy ); this.vy = 0; this.grounded = true; this.jumped = false; this._brace = .17; this._braceK = - Math.log( .88 - .5 * smooth( .8, 3, this.drop ) ) / .17; if ( this.drop > MOVE.lieFrom && this.depth < .4 ) { this.lie = 1; this.lieT = this.landAge; } }
+			if ( p.y <= s.y && this.vy <= 0 && ! this.slide?.land( s, h ) ) { this.landAge = Math.min( h, ( s.y - p.y ) / Math.max( .1, - this.vy ) ); this.drop = this.fallY - s.y; p.y = s.y; this.landed = Math.max( this.landed, - this.vy ); this.vy = 0; this.grounded = true; this.jumped = false; this._brace = .17; this._braceK = - Math.log( .88 - .5 * smooth( .8, 3, this.drop ) ) / .17; if ( this.drop > MOVE.lieFrom && this.depth < .4 ) { this.lie = 1; this.lieT = this.landAge; } }
 		}
 		if ( this.dipT >= 0 ) { this.dipT -= h; if ( this.dipT < 0 ) { this.vy = this.vyJump; this.grounded = false; this.airT = MOVE.coyote; p.y += this.vy * - this.dipT; this.launched = true; this.jumped = true; this.fallY = p.y; this.dipT = - 1; } }   // 85 ms anticipation, then launch
 		if ( ! span ) copy( g, s );
@@ -115,8 +119,9 @@ export class Body {
 		const d = Math.hypot( p.x - ox, p.z - oz ) / ch; this.moved += d; this.gspeed = d / h; this.speed = Math.hypot( v.x, v.z );
 	}
 	// ---------------------------------------------------------------- walls: push out, soft contact, remember the one we lean on
-	walls( y0, y1, h ) {
-		const { p, world: W, _w: w } = this, r = this._rad.x, sp = Math.hypot( this.v.x, this.v.z ), skin = Math.min( .95, .12 + sp * sp / ( 2 * MOVE.brake ) ); if ( w.c ) { w.c0 = w.c; w.a0 = w.c.c; } if ( ( this._moving -= h ) < 0 ) this._moving = 0; this._brink = this.grounded ? Math.max( 0, this._brink - h ) : .5; w.on = false; w.gap = 9; w.opp = 1; w.c = null;
+	// near: how far ahead a wall begins to slow one down. Only a slide past something says so itself
+	walls( y0, y1, h, near = .95 ) {
+		const { p, world: W, _w: w } = this, r = this._rad.x, sp = Math.hypot( this.v.x, this.v.z ), skin = Math.min( near, .12 + sp * sp / ( 2 * MOVE.brake ) ); if ( w.c ) { w.c0 = w.c; w.a0 = w.c.c; } if ( ( this._moving -= h ) < 0 ) this._moving = 0; this._brink = this.grounded ? Math.max( 0, this._brink - h ) : .5; w.on = false; w.gap = 9; w.opp = 1; w.c = null;
 		for ( let it = 0; it < 4; it ++ ) {
 			const n = W.contacts( p.x, p.z, y0, y1, r, skin ); let over = false, bx = 0, bz = 0, has = false;
 			for ( let i = 0; i < n; i ++ ) { const c = W.hits[ i ]; if ( c.c?.door && c.c.door.gives( this, c ) ) continue; const t = c.c ? c.c.t : 1, cap = t === 2 || t === 3 ? Math.min( .006, .0004 + c.depth * 4 * h ) : this._brink > 0 ? Math.min( .010, .0006 + c.depth * 9 * h ) : .024; this.push( c.nx, c.nz, Math.min( c.depth, cap ) ); if ( c.depth > 1e-5 && c.depth < cap ) over = true;
@@ -174,7 +179,7 @@ export class Body {
 	// ---------------------------------------------------------------- deep water belongs to swim.js
 	stepSwim( h, wish, gait ) {
 		const { p, v, a, swim: s, ctl } = this, vx = v.x, vz = v.z; this.wantSwim = Math.hypot( wish.x, wish.z ) > .05;
-		if ( ! s.active ) { s.active = true; this.swimming = true; if ( ! this.grounded ) s.events.push( { type: 'plunge', speed: - this.vy } ); this.landed = 0; }
+		if ( ! s.active ) { this.slide?.stop(); s.active = true; this.swimming = true; if ( ! this.grounded ) s.events.push( { type: 'plunge', speed: - this.vy } ); this.landed = 0; }
 		s.look.x = ctl.look.x; s.look.y = ctl.look.y; s.look.z = ctl.look.z; s.up = ctl.up; s.down = ctl.down; this.dipT = - 1; s.step( h, wish, gait > MOVE.walk * 1.3 ? 3.6 : Math.min( gait, 2.39 ) ); if ( this.ground !== this._g ) this.ground = copy( this._g, this.ground );   // swim.js hands us the shared record
 		const M = s.mantle; if ( M ) { const A = this.act, l = Math.hypot( M.x1 - M.x0, M.z1 - M.z0 ) || 1; s.mantle = null; A.on = A.out = true; A.over = A.rescue = false; A.t = 0; A.x0 = p.x; A.y0 = p.y; A.z0 = p.z; A.x1 = M.x1; A.y1 = A.yt = M.y1; A.z1 = M.z1; A.rise = M.y1 - p.y; A.vx = ( M.x1 - M.x0 ) / l * .6; A.vz = ( M.z1 - M.z0 ) / l * .6; A.ux = vx; A.uz = vz; A.uy = clamp( this.vy, - 1, 1 ); A.T = 1.24 * Math.sqrt( A.rise ) + .25; v.x = v.z = this.vy = 0; s.active = this.swimming = this.wantSwim = false; s.sigma = s.dive = 0; this.exact = true; this.moved = 0; this.gspeed = this.speed = 0; return; }   // out of the water with one push: same move as any other climb
 		this.world.pass( p ); this.wantMove = this.wantSwim; const k = 1 - Math.exp( - 8 * h ), ax = clamp( ( v.x - vx ) / h, - 4, 4 ), az = clamp( ( v.z - vz ) / h, - 4, 4 ); this._ax += ( ax - this._ax ) * k; this._az += ( az - this._az ) * k; a.x = this._ax; a.z = this._az;

@@ -27,7 +27,7 @@ subject = {
   p: { x, y, z },            // under the feet
   v: { x, z }, vy: 0, speed: 0,   // metres per second
   yaw: 0, pitch: 0,          // where they look
-  eye: 1.68,                 // eye height over p.y; falls when crouching, sitting, lying
+  eye: 1.68,                 // eye height over p.y; falls when crouching, sitting, lying. state slide with an eye under about 1 m: sliding on the seat, on purpose ( src/player/slide.js )
   state: 'walk',             // walk air sit swim lie climb slide  ( ShadowPose.state )
   bench: false,              // sitting on something, not on the ground
   climb: 0,                  // 0..1 progress of a climb

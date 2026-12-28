@@ -14,7 +14,7 @@ const cleanLook = (l, outfits) => { const n = outfits?.length ?? 4, o = clamp(l?
 
 class Peer {
   constructor(id, look) {
-    this.id = id; this.motion = new Motion(); this.raw = makeState(); this.out = makeState(); this.beat = 0; this.known = false; this.figure = null; this.post = null; this.seat = null; this.heard = 0; this.wake = 0; this.was = 0; this.quiet = false;
+    this.id = id; this.motion = new Motion(); this.raw = makeState(); this.out = makeState(); this.beat = 0; this.known = false; this.figure = null; this.post = null; this.seat = null; this.heard = 0; this.wake = 0; this.was = 0; this.slip = 0; this.quiet = false;
     this.subject = { id, name: '', self: false, look, p: { x: 0, y: 0, z: 0 }, v: { x: 0, z: 0 }, vy: 0, speed: 0, yaw: 0, pitch: 0, eye: 1.68, state: 'walk', bench: false, climb: 0, depth: 0, gait: { moving: false, step: 0, phase: 0, short: 1, contact: (r) => 1 - lerp(GAIT.contactWalk, GAIT.contactRun, r) }, act: { id: '', t: 0, x: 0, y: 0, z: 0, power: 0 }, hold: '', loud: 0, talk: 0, away: false };
   }
   // false until the first packet has come
@@ -99,6 +99,8 @@ export async function create(ctx) {
     if (!p.post) p.post = W.addPerson(p.id, s.p.x, s.p.z, r, y0, y0 + tall); else W.movePerson(p.post, s.p.x, s.p.z, r, y0, y0 + tall);
     // the seat they sit on is theirs: the next one sits beside them
     const sits = s.state === 'sit' && s.bench; if (sits && !p.seat && Math.abs(s.vy) + s.speed < .3) { let best = .75; for (const L of [ctx.seats, W.seats]) for (const q of L ?? []) { const d = Math.hypot(wrapD(q.x - s.p.x), wrapD(q.z - s.p.z)); if (d < best && Math.abs(q.y - s.p.y) < 1) { best = d; p.seat = q; } } if (p.seat) { p.seat.taken = true; beside(p.seat); } } else if (!sits && p.seat) { p.seat.taken = false; p.seat = null; }
+    // a slide is heard, and it ends in a rustle
+    if (s.state === 'slide' && s.speed > .8) { if ((p.slip -= dt) < 0) { const loose = /gravel|scree|stone|grit|rock/.test(W.support(s.p.x, s.p.z, s.p.y + .5, W.pr).surface); p.slip = clamp(.62 - .03 * s.speed, .3, .6); events.emit('other-sound', { id: p.id, name: loose ? 'scree' : 'slide', x: s.p.x, y: s.p.y + .2, z: s.p.z, gain: clamp(s.speed / 4, .3, 1.7), opts: { rate: .85 + .03 * Math.min(s.speed, 12) } }); } } else p.slip = 0;
     // water closes round their legs too
     const d = Math.hypot(s.p.x - me_.x, s.p.z - me_.z); if (d < 60) { if (s.depth > .04 && s.speed > .25 && (p.wake -= dt) < 0) { p.wake = .11; ctx.water?.disturb?.(s.p.x + (Math.random() - .5) * .2, s.p.z + (Math.random() - .5) * .2, .10 + Math.min(.2, s.depth * .2), Math.min(.05, .012 + .012 * s.speed)); } const deep = s.depth; if (deep > .4 && p.was < .15 && s.vy < -1.6 || deep > .5 && p.fell > 2 && p.was < .3) { events.emit('other-splash', { id: p.id, x: s.p.x, y: s.p.y + deep, z: s.p.z, speed: Math.max(-s.vy, p.fell ?? 0), kind: 'plunge' }); ctx.water?.disturb?.(s.p.x, s.p.z, .45, .11); ctx.water?.drops?.burst?.(s.p.x, s.p.y + deep, s.p.z, 60, { power: 2, r: .25, up: 1.6, size: .004 }); } p.was = deep; p.fell = s.state === 'air' ? Math.max(0, -s.vy) : 0; }
     const m = p.figure?.mouth; ctx.voice?.place?.(p.id, m?.x ?? s.p.x, m?.y ?? s.p.y + s.eye - .1, m?.z ?? s.p.z, s.yaw, { loud: s.loud, under: s.state === 'swim' && s.eye < s.depth - .05 }); s.talk = ctx.voice?.level?.(p.id) ?? 0;

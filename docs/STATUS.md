@@ -1,4 +1,12 @@
-# Where Moving World stands (2026-12-27)
+# Where Moving World stands (2026-12-28)
+
+## Slopes and sliding (2026-12-28)
+The user said walking on slopes was too slow both ways. Up: 86 % of the flat pace at 10 degrees, 69 % at 20, 55 % at 30, 44 % at 40 (was 75, 44, 35, 27). Down: never under 68 % (was 42). One line in `gradeSpeed`, src/player/move.js.
+Q (B on a gamepad): a tap is a quick sit, on a slope too. Held on a slope, while falling or while lying after a fall: slide (src/player/slide.js; every number is in `SLIDE` and `RUB` at the top). A and D steer, S brakes, W is a little quicker, Space hops, letting go runs it out. Goes round trunks by itself. From a seat on a slope, holding Q slides on.
+Others see it (`slide` was already a state of the 38 bytes, nothing changed in the packets), hear it, see the pressed track in the grass and what flies up (src/people/bits.js). The figure sits when the eye is low (`ride` in pose.js); slipping on ground that is too steep looks as before.
+Fixed on the way: the knee of a runner folded backwards on steep ground downhill; the Traveller and the Maghrebi had no legs above the knee under their robes.
+Tests: `node tools/player/test.mjs T21`, `node tools/people/check.mjs glide,glidein,glideout,quicksit`, `node tools/net/walk.mjs slide`. The test list runs quicker in parts side by side (T4 and T5 are the long ones).
+Not checked: how the slide sounds (nobody listened), a real gamepad.
 
 ## Phase 3: walking together (built and put online 2026-12-27)
 Rooms, invite links, movement, collisions, proximity voice, four outfits with live cloth, five things to do together. How it works, how to go online and how to test: docs/MULTIPLAYER.md. The camera hands are locked behind a dev password.

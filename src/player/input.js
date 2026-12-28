@@ -57,7 +57,7 @@ export class Input {
 		const k = this.keys, a = ( n ) => k.has( n ) ? 1 : 0;
 		let f = Math.max( a( 'KeyW' ), a( 'ArrowUp' ) ) - Math.max( a( 'KeyS' ), a( 'ArrowDown' ) ), r = Math.max( a( 'KeyD' ), a( 'ArrowRight' ) ) - Math.max( a( 'KeyA' ), a( 'ArrowLeft' ) );
 		const l = Math.hypot( f, r ); if ( l > 1 ) { f /= l; r /= l; }
-		let run = k.has( 'ShiftLeft' ), slow = k.has( 'ControlLeft' ), jump = this.edge.has( 'Space' ), use = this.edge.has( 'KeyE' ), up = k.has( 'Space' ), down = slow;
+		let run = k.has( 'ShiftLeft' ), slow = k.has( 'ControlLeft' ), jump = this.edge.has( 'Space' ), use = this.edge.has( 'KeyE' ), slide = k.has( 'KeyQ' ), slid = this.edge.has( 'KeyQ' ), up = k.has( 'Space' ), down = slow;
 		const zoom = Math.tan( fov * DEG / 2 ) / Math.tan( 28 * DEG ), s = ( this.rawOK ? INPUT.raw : INPUT.adjusted ) * this.sens * zoom;
 		let yaw = - this.dx * s, pitch = - this.dy * s * ( this.invertY ? - 1 : 1 ); const moved = this.dx !== 0 || this.dy !== 0; this.dx = this.dy = 0;
 		const p = navigator.getGamepads?.().find( ( g ) => g && g.connected && g.mapping === 'standard' );
@@ -67,10 +67,10 @@ export class Input {
 			const L = stick( p.axes[ 0 ], p.axes[ 1 ], 1.2 ), Q = stick( p.axes[ 2 ], p.axes[ 3 ], INPUT.curve ), hit = ( i ) => p.buttons[ i ].pressed && ! this.padPrev[ i ];
 			if ( L[ 0 ] || L[ 1 ] ) { r = L[ 0 ]; f = - L[ 1 ]; }
 			if ( Q[ 0 ] || Q[ 1 ] ) { yaw -= Q[ 0 ] * INPUT.padYaw * dt * zoom; pitch -= Q[ 1 ] * INPUT.padPitch * dt * zoom * ( this.invertY ? - 1 : 1 ); padLook = true; }
-			out.trigger = p.buttons[ 7 ].value; run ||= p.buttons[ 10 ].pressed; jump ||= hit( 0 ); use ||= hit( 2 ); up ||= p.buttons[ 0 ].pressed; down ||= p.buttons[ 1 ].pressed; this.padPrev = p.buttons.map( ( b ) => b.pressed );
+			out.trigger = p.buttons[ 7 ].value; run ||= p.buttons[ 10 ].pressed; jump ||= hit( 0 ); use ||= hit( 2 ); up ||= p.buttons[ 0 ].pressed; down ||= p.buttons[ 1 ].pressed; slide ||= p.buttons[ 1 ].pressed; slid ||= hit( 1 ); this.padPrev = p.buttons.map( ( b ) => b.pressed );
 		} else out.trigger = 0;
 		if ( f < 0 ) f *= MOVE.back; r *= MOVE.strafe;
-		out.f = f; out.r = r; out.jump = jump; out.use = use; out.up = up; out.down = down; out.yaw = yaw; out.pitch = pitch; out.looked = moved || padLook;
+		out.f = f; out.r = r; out.jump = jump; out.use = use; out.slide = slide; out.slid = slid; out.up = up; out.down = down; out.yaw = yaw; out.pitch = pitch; out.looked = moved || padLook;
 		out.gait = run ? MOVE.jog : slow ? MOVE.stroll : MOVE.walk + ( MOVE.jog - MOVE.walk ) * out.trigger;   // RT blends walk to jog
 		this.edge.clear(); return out;
 	}

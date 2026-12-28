@@ -3,7 +3,7 @@ import { minJerk, clamp, lerp, smooth, Crit, TAU, DEG } from './springs.js';
 import { CAM } from './rig.js';
 import { MOVE } from './move.js';
 import { near } from './near.js';
-export const SEAT = { eyeAbove: 0.78, groundEye: 0.82, reach: 0.44, tSit: 1.9, tGround: 2.3, tStand: 1.7, yawLimit: 125 * DEG };
+export const SEAT = { eyeAbove: 0.78, groundEye: 0.82, reach: 0.44, tSit: 1.9, tGround: 2.3, tStand: 1.7, tQuick: .95, yawLimit: 125 * DEG };
 const bump = ( s ) => s <= 0 || s >= 1 ? 0 : Math.sin( Math.PI * s ) ** 2;
 const glide = ( s ) => s <= 0 || s >= 1 ? 0 : s + s * s * s * ( - 6 + s * ( 8 - 3 * s ) );          // starts at speed 1, comes to rest where it began
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -13,7 +13,7 @@ export class Seat {
 	get active() { return this.state !== 'none'; }
 	// seat = { x, y, z, yaw }: middle of the seat surface, yaw = direction the sitter faces, .live = it moves (swing, boat). null = sit on the ground here. Or a spot from find()
 	sit( seat ) {
-		if ( this.active ) return; const { b, r } = this, s = this.spot; if ( seat && seat !== s ) { s.x = near( seat.x, b.p.x ); s.z = near( seat.z, b.p.z ); s.y = seat.y; s.yaw = seat.yaw; s.kind = 'bench'; s.eye = seat.eye ?? SEAT.eyeAbove; const fx = - Math.sin( s.yaw ), fz = - Math.cos( s.yaw ); s.sx = s.x + fx * SEAT.reach; s.sz = s.z + fz * SEAT.reach; s.ref = seat; } else if ( ! seat ) this.here( r.yawT );
+		if ( this.active ) return; this.quick = false; const { b, r } = this, s = this.spot; if ( seat && seat !== s ) { s.x = near( seat.x, b.p.x ); s.z = near( seat.z, b.p.z ); s.y = seat.y; s.yaw = seat.yaw; s.kind = 'bench'; s.eye = seat.eye ?? SEAT.eyeAbove; const fx = - Math.sin( s.yaw ), fz = - Math.cos( s.yaw ); s.sx = s.x + fx * SEAT.reach; s.sz = s.z + fz * SEAT.reach; s.ref = seat; } else if ( ! seat ) this.here( r.yawT );
 		this.kind = s.kind; this.ground = s.kind !== 'bench' && s.kind !== 'top'; this.yaw = s.yaw; const fx = - Math.sin( s.yaw ), fz = - Math.cos( s.yaw ), k = s.kind === 'bench' ? .06 : 0;
 		this.end.x = s.x + fx * k; this.end.z = s.z + fz * k; this.end.eye = s.y + s.eye; this.p0.x = b.p.x; this.p0.z = b.p.z; this.stand.x = s.sx; this.stand.z = s.sz; this.live = s.ref?.live || s.ref?.moving ? s.ref : null; if ( this.live ) { this.lx = this.live.x; this.ly = this.live.y; this.lz = this.live.z; this.la = this.live.yaw; } this.vx = this.vy = this.vz = 0; this.held = true;
 		// feet stand clear of what we sit on: a log is wider than its seat
@@ -25,6 +25,13 @@ export class Seat {
 		const d = Math.hypot( this.stand.x - b.p.x, this.stand.z - b.p.z ), turn = Math.abs( wrap( s.yaw - r.yawT ) ); this.T = Math.max( .02, d > .015 ? .38 + d * 1.33 : 0, turn / ( 64 * DEG ) ); this.t = 0; this.state = 'align'; b.frozen = true; this.hit = false; this.long = 0; this.sway = 0; this.seated = 0; this.frame.on = false; this.turning = turn > .02;
 	}
 	here( yaw ) { const { b, spot: s } = this; s.kind = 'ground'; s.yaw = yaw; s.ref = null; s.y = b.p.y; s.eye = SEAT.groundEye; s.sx = b.p.x; s.sz = b.p.z; s.x = b.p.x + Math.sin( yaw ) * .18; s.z = b.p.z + Math.cos( yaw ) * .18; return s; }
+	// sit where a slide has just come to rest, or where somebody dropped down: the body is low already, the eye finds the last hand's breadth by itself ( rig.sink )
+	settle() {
+		const { b, r } = this, s = this.here( r.yawT ), p = b.p; s.x = p.x; s.z = p.z; this.kind = s.kind; this.ground = this.quick = true; this.yaw = this.yaw0 = this.last = r.yawT; for ( const o of [ this.p0, this.stand, this.end ] ) { o.x = p.x; o.z = p.z; } this.end.eye = s.y + s.eye; this.floor = this.y0 = p.y; this.live = null; this.vx = this.vy = this.vz = 0;
+		this.state = 'seated'; this.t = this.seated = this.long = this.idle = 0; this.held = this.hit = true; this.turning = this.frame.on = false; b.frozen = true; r.sink.x += r.eyeH - s.eye; r.eyeH = s.eye; r.addPitch = 0; this.on( 'sit-ground' );
+	}
+	// from sitting on the ground straight into a slide
+	free() { const { b, r } = this; this.fold(); this.state = 'none'; this.live = null; this.frame.on = false; r.sink.x += r.eyeH - CAM.eye; r.eyeH = CAM.eye; r.addPitch = 0; b.thaw(); }
 	// the sensible way to sit down without a bench. view = where the walker looks. subject( yaw ) may name something worth facing -> { az } or null. Never refuses.
 	find( view, subject = null ) {
 		const { b } = this, W = b.world, p = b.p, s = this.here( view ), at = ( a, d, up = .35 ) => W.probe( p.x - Math.sin( a ) * d, p.z - Math.cos( a ) * d, p.y + up ), lvl = b.level, deep = b.depth;
@@ -53,7 +60,7 @@ export class Seat {
 			if ( this.turning ) { const target = this.yaw0 + wrap( this.yaw - this.yaw0 ) * s; if ( looked ) this.turning = false; else r.yawT += target - this.last; this.last = target; }
 			if ( this.t >= this.T ) { this.state = 'sitting'; this.t = 0; this.on( 'sitting' ); }
 		} else if ( this.state === 'sitting' || this.state === 'standing' ) {
-			const down = this.state === 'sitting', T = down ? this.kind === 'crouch' ? 1.4 : this.ground ? SEAT.tGround : SEAT.tSit : this.kind === 'crouch' ? 1.2 : SEAT.tStand, s = clamp( this.t / T, 0, 1 );
+			const down = this.state === 'sitting', T = down ? this.kind === 'crouch' ? 1.4 : this.ground ? SEAT.tGround : SEAT.tSit : this.kind === 'crouch' ? 1.2 : this.quick ? SEAT.tQuick : SEAT.tStand, s = clamp( this.t / T, 0, 1 );
 			const v = down ? minJerk( ( s - 0.14 ) / 0.74 ) : 1 - minJerk( ( s - 0.22 ) / 0.74 ), h = down ? minJerk( ( s - 0.26 ) / 0.62 ) : 1 - minJerk( ( s - 0.10 ) / 0.62 );
 			const fx = - Math.sin( this.yaw ), fz = - Math.cos( this.yaw ), lean = ( down ? 0.13 : 0.17 ) * bump( s / ( down ? 0.78 : 0.86 ) );
 			const go = down ? 0 : T * glide( s ); b.p.x = lerp( this.stand.x, this.end.x, h ) + fx * lean + this.vx * go; b.p.z = lerp( this.stand.z, this.end.z, h ) + fz * lean + this.vz * go; b.p.y = this.floor;

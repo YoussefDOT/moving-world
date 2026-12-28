@@ -47,11 +47,11 @@ export class Trail {
     const H = prev ? this.handsOld : this.hands; for (let i = 0; i < 2; i++) { const h = H.element(i), e = xz.sub(h.xz).toVar(), m = length(e).max(1e-3).toVar(); out.addAssign(e.div(m).mul(smoothstep(.06, .24, m).oneMinus().mul(h.w).mul(smoothstep(radius.mul(1.7), radius.mul(1.2), h.y.sub(y))).mul(1.2))); } return out; }
   update(ctx, dt) {
     const p = ctx.player, b = p?.body, s = this.used; this.dt.value = Math.min(dt, .1); if (!b) return;
-    const v = Math.hypot(b.v.x, b.v.z), g = this.go.value; if (v > .1) { g.x = b.v.x / v; g.y = b.v.z / v; } g.z = b.grounded === false ? 0 : Math.min(1, v / .5); g.w += ((p.seated ? 1 : 0) - g.w) * Math.min(1, dt * 2);
+    const v = Math.hypot(b.v.x, b.v.z), g = this.go.value; if (v > .1) { g.x = b.v.x / v; g.y = b.v.z / v; } g.z = b.grounded === false ? 0 : Math.min(1, v / .5); g.w += ((p.seated || p.sliding ? 1 : 0) - g.w) * Math.min(1, dt * (p.sliding ? 14 : 2));
     for (let i = 0; i < 2; i++) if (s[i] > 0 && --s[i] === 0) this.feet.array[i].z = 0;
   }
   // others: people near the walker, nearest first ( subjects of src/net )
-  company(list, n) { this.crowd.value = n; for (let i = 0; i < 4; i++) { const f = this.folk.array[i], s = i < n ? list[i] : null; if (s) f.set(s.p.x, s.p.z, s.state === 'air' || s.state === 'swim' ? 0 : Math.min(1, s.speed / .5), s.state === 'sit' && !s.bench || s.state === 'lie' ? 1 : 0); else f.set(0, 0, 0, 0); } for (let i = 0; i < 6; i++) if (this.treadT[i] > 0 && --this.treadT[i] === 0) this.tread.array[i].z = 0; }
+  company(list, n) { this.crowd.value = n; for (let i = 0; i < 4; i++) { const f = this.folk.array[i], s = i < n ? list[i] : null; if (s) f.set(s.p.x, s.p.z, s.state === 'air' || s.state === 'swim' ? 0 : Math.min(1, s.speed / .5), s.state === 'sit' && !s.bench || s.state === 'lie' || s.state === 'slide' ? 1 : 0); else f.set(0, 0, 0, 0); } for (let i = 0; i < 6; i++) if (this.treadT[i] > 0 && --this.treadT[i] === 0) this.tread.array[i].z = 0; }
   trod(x, z) { const i = this.treadN = (this.treadN + 1) % 6; this.tread.array[i].set(x, z, .85, 0); this.treadT[i] = 8; }
   step(e, ctx) { const y = ctx.player.yaw ?? 0, side = e.foot ? 1 : -1, f = this.feet.array[e.foot & 1], g = this.go.value; f.set(e.x + Math.cos(y) * .1 * side + g.x * .22, e.z - Math.sin(y) * .1 * side + g.y * .22, .85, 0); this.used[e.foot & 1] = 8; }
 }

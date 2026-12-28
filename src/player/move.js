@@ -4,7 +4,7 @@ export const MOVE = {
 	wStart: 8.5, wTurn: 8.0, wStop: 6.5,          // velocity-spring rates, 1/s
 	wSprintUp: 3.2, wAir: 1.6, wWater: 3.5,
 	radius: 0.32, thin: 0.17, skin: 0.30, brake: 12, height: 1.78, crouch: 1.0, stepUp: 0.42, snapDown: 0.45,
-	climbRate: 0.30, downMin: 0.42,               // m/s of height a fit walker holds on steep ground; slowest share of flat speed going down
+	upHalf: 34, downMin: 0.68,                    // slope in degrees that halves the pace going up; slowest share of flat speed going down
 	vault: 1.30, pull: 2.0, pushSoon: 0.22, pushHard: 0.85, reach: 0.62,   // climb onto things: up to 1.3 m after a short push, up to 2 m if you mean it
 	jumpH: 0.50, gUp: 9.81, gDown: 12.5, jumpDip: 0.13, coyote: 0.12, buffer: 0.15,
 	back: 0.72, strafe: 0.86, hMax: 1 / 120,
@@ -17,12 +17,13 @@ export const GRIP = {
 	sand: [ 26, 34, 45 ], mud: [ 18, 35, 46 ], moss: [ 28, 43, 52 ], stone: [ 38, 52, 58 ], wood: [ 34, 48, 58 ], dock: [ 34, 48, 58 ], metal: [ 28, 42, 52 ], shallows: [ 28, 43, 52 ], snow: [ 20, 36, 46 ]
 };
 export const WET = [ 8, 5, 1 ], ROCK = GRIP.stone;
-const clamp = ( x, a, b ) => x < a ? a : x > b ? b : x, D = Math.PI / 180;
-// Share of the flat speed. along = slope in the walking direction, cross = slope across it, degrees. Wood et al. 2023, off-road, plus a floor on the climbing rate
-// (0.30 m/s of height at a 1.7 m/s walk, in proportion at any other pace). Speed is measured along the slope.
+const clamp = ( x, a, b ) => x < a ? a : x > b ? b : x;
+// Share of the flat speed. along = slope in the walking direction, cross = slope across it, degrees. Speed is measured along the slope.
+// Real walkers ( Wood et al. 2023 ) lose more than half of their pace at 20 degrees. True, but nobody enjoys it: here a hill is felt, and still climbed.
+// Up: 90 % at 8 degrees, 70 % at 20, 55 % at 30, 45 % at 40. Down: as they really walk, but never slower than two thirds. Who wants to be quicker slides ( slide.js )
 export function gradeSpeed( along, cross ) {
-	const w = Math.exp( - .00965 * along - .00187 * along * along - .00731 * cross ); if ( along <= 0 ) return Math.max( w, MOVE.downMin * Math.exp( - .00731 * cross ) );
-	const t = clamp( ( along - 8 ) / 16, 0, 1 ); return Math.max( w, Math.min( 1, MOVE.climbRate / 1.7 * t * t * ( 3 - 2 * t ) / Math.sin( Math.max( along, .1 ) * D ) ) );
+	const side = Math.exp( - .0050 * cross ); if ( along > 0 ) return side / ( 1 + ( along / MOVE.upHalf ) ** 1.5 );
+	return side * Math.max( MOVE.downMin, Math.exp( - .00965 * along - .00187 * along * along ) );
 }
 // Wading: legs push with about 80 N (more for a fast walker or a runner) against the drag of what is under water. area = immersed front, m2
 export const wadeArea = ( d ) => d <= 0 ? 0 : .24 * Math.min( d, .5 ) + ( d > .5 ? .295 * Math.min( d - .5, .45 ) : 0 ) + ( d > .95 ? .38 * ( d - .95 ) : 0 );
