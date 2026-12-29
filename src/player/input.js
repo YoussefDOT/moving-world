@@ -31,7 +31,7 @@ export class Input {
 		for ( const n of [ 'pointerup', 'pointercancel' ] ) on( window, n, ( e ) => { if ( e.pointerId === at.id ) lost(); } );
 		on( document, 'pointerout', ( e ) => { if ( ! e.relatedTarget && e.pointerType === 'mouse' ) lost(); } ); on( window, 'blur', lost );
 		// a menu or the front door is open: keys belong to it, the walker rests
-		const busy = () => document.querySelector( '#pause.on, #title.on' ) || document.querySelector( '#cam' )?.classList.contains( 'choose' ) || document.querySelector( '#gate' )?.isConnected && ! document.body.classList.contains( 'walking' );
+		const busy = () => document.querySelector( '#pause.on, #title.on, #photo.on' ) || document.querySelector( '#cam' )?.classList.contains( 'choose' ) || document.querySelector( '#gate' )?.isConnected && ! document.body.classList.contains( 'walking' );
 		on( window, 'keydown', ( e ) => { if ( document.querySelector && busy() || e.metaKey || e.ctrlKey && e.code !== 'ControlLeft' && ! this.keys.has( 'ControlLeft' ) ) return; if ( ! e.repeat ) { this.keys.add( e.code ); this.edge.add( e.code ); } if ( ( this.locked || e.code === 'Tab' ) && ( e.ctrlKey || /^(Space|Tab|Arrow|Quote|Slash)/.test( e.code ) ) ) e.preventDefault(); } );
 		// macOS never sends keyup for keys released while Cmd is held, so Cmd clears everything
 		on( window, 'keyup', ( e ) => { if ( e.key === 'Meta' ) this.keys.clear(); else this.keys.delete( e.code ); } );
@@ -67,8 +67,8 @@ export class Input {
 			const L = stick( p.axes[ 0 ], p.axes[ 1 ], 1.2 ), Q = stick( p.axes[ 2 ], p.axes[ 3 ], INPUT.curve ), hit = ( i ) => p.buttons[ i ].pressed && ! this.padPrev[ i ];
 			if ( L[ 0 ] || L[ 1 ] ) { r = L[ 0 ]; f = - L[ 1 ]; }
 			if ( Q[ 0 ] || Q[ 1 ] ) { yaw -= Q[ 0 ] * INPUT.padYaw * dt * zoom; pitch -= Q[ 1 ] * INPUT.padPitch * dt * zoom * ( this.invertY ? - 1 : 1 ); padLook = true; }
-			out.trigger = p.buttons[ 7 ].value; this.mapPad = !! p.buttons[ 8 ]?.pressed; run ||= p.buttons[ 10 ].pressed; jump ||= hit( 0 ); use ||= hit( 2 ); up ||= p.buttons[ 0 ].pressed; down ||= p.buttons[ 1 ].pressed; slide ||= p.buttons[ 1 ].pressed; slid ||= hit( 1 ); this.padPrev = p.buttons.map( ( b ) => b.pressed );
-		} else { out.trigger = 0; this.mapPad = false; }
+			out.trigger = p.buttons[ 7 ].value; this.mapPad = !! p.buttons[ 8 ]?.pressed; this.showPad = p.buttons[ 6 ]?.value > .4; run ||= p.buttons[ 10 ].pressed; jump ||= hit( 0 ); use ||= hit( 2 ); up ||= p.buttons[ 0 ].pressed; down ||= p.buttons[ 1 ].pressed; slide ||= p.buttons[ 1 ].pressed; slid ||= hit( 1 ); this.padPrev = p.buttons.map( ( b ) => b.pressed );
+		} else { out.trigger = 0; this.mapPad = this.showPad = false; }
 		// a hand on the map: what would turn the head moves the pen ( src/map/pick.js )
 		if ( this.grab ) { this.grab( - yaw, - pitch * ( this.invertY ? - 1 : 1 ), jump ); yaw = pitch = 0; jump = false; }
 		if ( f < 0 ) f *= MOVE.back; r *= MOVE.strafe;

@@ -15,12 +15,12 @@ const cleanLook = (l, outfits) => { const n = outfits?.length ?? 4, o = clamp(l?
 class Peer {
   constructor(id, look) {
     this.id = id; this.motion = new Motion(); this.raw = makeState(); this.out = makeState(); this.beat = 0; this.known = false; this.figure = null; this.post = null; this.seat = null; this.heard = 0; this.wake = 0; this.was = 0; this.slip = 0; this.quiet = false;
-    this.subject = { id, name: '', self: false, look, p: { x: 0, y: 0, z: 0 }, v: { x: 0, z: 0 }, vy: 0, speed: 0, yaw: 0, pitch: 0, eye: 1.68, state: 'walk', bench: false, climb: 0, depth: 0, gait: { moving: false, step: 0, phase: 0, short: 1, contact: (r) => 1 - lerp(GAIT.contactWalk, GAIT.contactRun, r) }, act: { id: '', t: 0, x: 0, y: 0, z: 0, power: 0 }, hold: '', loud: 0, talk: 0, away: false };
+    this.subject = { id, name: '', self: false, look, p: { x: 0, y: 0, z: 0 }, v: { x: 0, z: 0 }, vy: 0, speed: 0, yaw: 0, pitch: 0, eye: 1.68, state: 'walk', bench: false, climb: 0, depth: 0, shown: false, gait: { moving: false, step: 0, phase: 0, short: 1, contact: (r) => 1 - lerp(GAIT.contactWalk, GAIT.contactRun, r) }, act: { id: '', t: 0, x: 0, y: 0, z: 0, power: 0 }, hold: '', loud: 0, talk: 0, away: false };
   }
   // false until the first packet has come
   show(now, dt, eye) {
     const o = this.out, s = this.subject, b0 = o.beat; if (!this.motion.show(now, dt, o, eye)) return false; if (this.motion.jump) this.beat = o.beat; else this.beat += beatD(o.beat - b0); s.jumped = this.motion.jump;
-    s.p.x = o.x; s.p.y = o.y; s.p.z = o.z; s.v.x = o.vx; s.v.z = o.vz; s.vy = o.vy; s.speed = o.speed; s.yaw = o.yaw; s.pitch = o.pitch; s.eye = o.eye; s.state = o.state; s.bench = o.bench; s.climb = o.climb; s.depth = o.depth; s.hold = o.hold; s.loud = o.loud; s.away = o.away;
+    s.p.x = o.x; s.p.y = o.y; s.p.z = o.z; s.v.x = o.vx; s.v.z = o.vz; s.vy = o.vy; s.speed = o.speed; s.yaw = o.yaw; s.pitch = o.pitch; s.eye = o.eye; s.state = o.state; s.bench = o.bench; s.climb = o.climb; s.depth = o.depth; s.hold = o.hold; s.shown = o.shown; s.loud = o.loud; s.away = o.away;
     const g = s.gait, A = s.act; g.moving = o.moving; g.step = Math.floor(this.beat); g.phase = this.beat - g.step; g.short = o.short; A.id = o.act; A.t = o.actT; if (o.act) { A.x = o.ax; A.y = o.ay; A.z = o.az; } return true;
   }
 }
@@ -29,7 +29,7 @@ export async function create(ctx) {
   const { player, events, u } = ctx, { body, rig, gait, seat } = player, W = player.world, peers = new Map(), mine = makeState(), buf = new ArrayBuffer(MAX), outfits = () => ctx.people?.OUTFITS;
   let links = null, own = true, got = false, mapAt = 0, sentAt = 0, clockAt = 0, cut = 0, visit = false; const was = { x: 0, y: 0, z: 0, ok: false }, sent = { key: '', yaw: 0, pitch: 0 }, me = {}; const doorWas = [], doors = () => player.doors ?? [];
   const store = (() => { try { const s = JSON.parse(sessionStorage.getItem('mw.me')); if (s?.id?.length === 8 && s.key) return s; } catch {} const s = { id: word(8), key: word(24) }; try { sessionStorage.setItem('mw.me', JSON.stringify(s)); } catch {} return s; })();   // a reload stays the same person
-  Object.assign(me, { id: store.id, act: { id: '', t: 0, x: 0, y: 0, z: 0, end: 0 }, hold: '', loud: 0 });
+  Object.assign(me, { id: store.id, act: { id: '', t: 0, x: 0, y: 0, z: 0, end: 0 }, hold: '', shown: false, loud: 0 });
   const note = {}, on = (type, fn) => { note[type] = fn; };                       // what a friend's note does here: note[ type ]( peer, data )
   const net = ctx.net = { get moments() { return moments; }, me, peers, room: null, ready: false, server: SERVER, state: 'off', why: '', get on() { return !!links; }, get host() { return !!links && links.host === me.id; }, get hostId() { return links?.host ?? null; }, get code() { return shortOf(net.room); }, get link() { return net.room ? `${location.origin}${BASE}#walk=${shortOf(net.room)}` : ''; }, get guest() { return !!links && !own; }, get links() { return links; },
     send: (type, data = null, to = null) => links?.tell(to, { [type]: data ?? 1 }), hear: on, nameOf: (id) => id === me.id ? myName() : peers.get(id)?.subject.name || 'Somebody',
@@ -86,12 +86,12 @@ export async function create(ctx) {
   function fill(dt) {
     const p = body.p, s = mine, k = 1 - Math.exp(-14 * dt); if (was.ok) { const q = 1 / Math.max(dt, 1e-3), vx = (p.x - was.x) * q, vy = (p.y - was.y) * q, vz = (p.z - was.z) * q; if (Math.hypot(vx, vy, vz) > 45) { cut++; s.vx = s.vy = s.vz = 0; } else { s.vx += (vx - s.vx) * k; s.vz += (vz - s.vz) * k; s.vy += (vy - s.vy) * k; } } else s.vx = s.vy = s.vz = 0;
     was.x = p.x; was.y = p.y; was.z = p.z; was.ok = true; const X = player.shadowPose, act = me.act;
-    s.x = p.x; s.y = p.y; s.z = p.z; s.yaw = rig.yaw.x; s.pitch = rig.pitch.x; s.eye += (clamp(rig.pose.y - p.y, .1, 2.5) - s.eye) * k; s.state = X.state; s.bench = seat.active && (seat.kind === 'bench' || seat.kind === 'top' || seat.kind === 'edge'); s.moving = gait.moving; s.beat = gait.step + gait.phase; s.short = gait.short; s.depth = body.depth; s.climb = body.act.on ? clamp(body.act.k, 0, 1) : 0; s.away = document.hidden; s.loud = me.loud; s.hold = me.hold; s.cut = cut;
+    s.x = p.x; s.y = p.y; s.z = p.z; s.yaw = rig.yaw.x; s.pitch = rig.pitch.x; s.eye += (clamp(rig.pose.y - p.y, .1, 2.5) - s.eye) * k; s.state = X.state; s.bench = seat.active && (seat.kind === 'bench' || seat.kind === 'top' || seat.kind === 'edge'); s.moving = gait.moving; s.beat = gait.step + gait.phase; s.short = gait.short; s.depth = body.depth; s.climb = body.act.on ? clamp(body.act.k, 0, 1) : 0; s.away = document.hidden; s.loud = me.loud; s.hold = me.hold; s.shown = me.shown; s.cut = cut;
     if (act.id) { act.t += dt; if (act.t > act.end) act.id = ''; } s.act = act.id; s.actT = act.t; s.ax = act.x; s.ay = act.y; s.az = act.z;
   }
   // twenty times a second while something moves, five while one stands and looks at the view, at once when something begins or ends
   function tell(now) {
-    const s = mine, key = `${s.state}${s.bench}${s.moving}${s.away}${s.loud}${s.hold}${s.act}${s.cut}`, busy = s.moving || Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.vz) > .02 || Math.abs(s.yaw - sent.yaw) + Math.abs(s.pitch - sent.pitch) > .004 || s.act || s.state === 'swim' || now - sent.moved < 600, due = now - sentAt; if (busy && !(now - sent.moved < 600)) sent.moved = now; else if (s.moving) sent.moved = now;
+    const s = mine, key = `${s.state}${s.bench}${s.moving}${s.away}${s.loud}${s.hold}${s.shown}${s.act}${s.cut}`, busy = s.moving || Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.vz) > .02 || Math.abs(s.yaw - sent.yaw) + Math.abs(s.pitch - sent.pitch) > .004 || s.act || s.state === 'swim' || now - sent.moved < 600, due = now - sentAt; if (busy && !(now - sent.moved < 600)) sent.moved = now; else if (s.moving) sent.moved = now;
     if (due < (key !== sent.key ? 12 : busy ? STEP - 4 : REST)) return; sentAt = now; sent.key = key; sent.yaw = s.yaw; sent.pitch = s.pitch; s.t = now >>> 0; s.seq = (s.seq + 1) & 65535; links.fast(buf, pack(s, buf));
   }
 

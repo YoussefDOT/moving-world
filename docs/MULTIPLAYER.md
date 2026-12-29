@@ -83,6 +83,9 @@ Events: `net-join`, `net-leave`, `net-host`, `net-state`.
 - (old form of the link: `<page>#walk=<12 letters>`.) The part after # never reaches a web server. A reload brings you back to the same walk.
 - Names are cut to 24 characters, colours must be `#rrggbb`, every packet is checked. Friends' browsers see each other's internet address, as in every direct call: share links with people you know.
 
+- The coin hunt: notes `who` ( who I am on every walk ), `quest` ( the whole state ), `do` ( please do this ), `no`, `act` ( I used this thing ), `puz` ( where a puzzle stands, up to 15 times a second while somebody is at it ), `toss` ( a pebble ). See docs/QUEST.md.
+- The byte for climbing says 1 for a map one reads and 2 for a map turned towards the others.
+
 ## The things to do together (`moments.js`)
 1 greet: hand on the heart, or a handshake when somebody is close. 2 wave. 3 point, the others read at what. 4 come here. 5 walk beside somebody, in step. 6 skip a stone (hold to swing further). 7 tea, when you sit. V held: call out over the valley. G shows what is possible right now, T is the microphone.
 

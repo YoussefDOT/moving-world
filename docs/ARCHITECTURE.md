@@ -80,6 +80,9 @@ GPU 12.5 ms at the 95th percentile, CPU 6 ms. Terrain 1.5, grass 3.5, trees 2.2,
 - `ctx.map = { open, on, want, toggle, chart }`. Events: `place`, `survey`, `map-open`, `map-shut`. `ctx.net.me.hold = 'map'` tells friends and your own figure.
 - `W.spare` in src/people is the place in the shared storage buffer for the two arms that hold the map.
 
+## The coin hunt (src/quest), added 2026-12-28
+docs/QUEST.md is the contract. `ctx.quest = { Q, hasMap, travel(), crosses, ring, line(), keeper, still, hud }`, loaded after `map`. What always stands in the land is built by src/places/parts/quest-grounds.js ( before the trees, so that nothing grows there ) and lies in `ctx.questPlaces`. All props share the stone material of src/places/kit-stone.js. State is kept in `walk.quest`, `walk.coins`.
+
 ## Walks, menus, journeys (src/core/walks.js, src/core/journey.js, src/ui), added 2026-12-28
 - `ctx.walks`: all save states; `.now` is null while visiting a friend, so nothing of one's own is written then. `ctx.journey`: `open(id)`, `begin()`, `visit()`, `home()`, `travel(benchId)`, `put(spot)`. Going anywhere by jump goes through `journey.put`.
 - `ctx.snap()` gives a small picture of the current frame. `ctx.bench` is the id of the named bench one sits on. Events: `bench`, `bench-over`, `travelled`, `walk`, `no-walk`, `net-visit`, `net-arrived`, `net-found`.

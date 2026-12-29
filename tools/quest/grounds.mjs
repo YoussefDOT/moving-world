@@ -1,0 +1,12 @@
+// Looks for the ground where the puzzles of a landmark can stand: level, dry, free of walls, close to it. Runs in the real world, because walls and rocks are only known there.
+// node tools/quest/grounds.mjs [radius]     needs dev/net.vite.config.js ( 5195 )
+import { launch, sleep } from '../cdp.mjs'; import { lock } from '../lock.mjs';
+await lock(); const R = +(process.argv[2] ?? 12), b = await launch({ port: 9760, w: 640, h: 360 });
+try {
+  await b.goto('http://localhost:5195/?dev&full&only=player,sky,terrain,water,places'); for (let i = 0; i < 400 && !(await b.eval('globalThis.__ready||globalThis.__failed').catch(() => 0)); i++) await sleep(150);
+  const out = await b.eval(`(async()=>{const {PLACES}=await import('/src/map/places.js');const c=__mw.ctx,F=c.field,W=c.colliders,R=${R},res=[];
+  for(const p of PLACES){let list=[];for(let r=16;r<=84;r+=4)for(let k=0,n=Math.round(r*1.4);k<n;k++){const a=k/n*6.2832,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;let sx=0,sz=0,h0=0,m=0,H=[],wet=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const u=i/3*R,v=j/3*R;if(u*u+v*v>R*R*1.02)continue;const h=F.height(x+u,z+v),w=F.water(x+u,z+v);if(w&&w.depth>.02)wet++;H.push([u,v,h]);h0+=h;m++;}if(wet)continue;h0/=m;let uu=0,uh=0,vh=0;for(const[u,v,h]of H){uu+=u*u;uh+=u*(h-h0);vh+=v*(h-h0);}sx=uh/uu;sz=vh/uu;let e=0;for(const[u,v,h]of H)e=Math.max(e,Math.abs(h-h0-sx*u-sz*v));const slope=Math.hypot(sx,sz);if(slope>.16||e>1.1)continue;
+    let solid=0;const seen=new Set();for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)for(const q of W.near(x+i*R/2,z+j*R/2)){if(seen.has(q)||q.t===5)continue;seen.add(q);const d=Math.hypot(((q.x-x+2048)%4096+4096)%4096-2048,((q.z-z+2048)%4096+4096)%4096-2048);const s=q.t===0?q.r:Math.max(q.hx,q.hz);if(d-s<R-1&&q.tile<0)solid++;}
+    const path=F.pathDist(x,z),score=slope*30+e*5+solid*.8+r*.03+Math.max(0,path-20)*.02+(F.canopy?.(x,z)??0)*1.5;list.push({x:+x.toFixed(1),z:+z.toFixed(1),r,deg:+(Math.atan(slope)*57.3).toFixed(1),e:+e.toFixed(2),solid,path:+path.toFixed(0),can:+(F.canopy?.(x,z)??0).toFixed(1),score:+score.toFixed(2)});}list.sort((a,b)=>a.score-b.score);res.push([p.id,Math.round(Math.hypot(p.x+12,p.z-236)),list.length,...list.slice(0,1),...list.filter(q=>Math.hypot(q.x-list[0].x,q.z-list[0].z)>14).slice(0,1)]);}return res})()`);
+  for (const [id, d, n, ...l] of out) console.log(id.padEnd(10), `${d} m`.padEnd(8), String(n).padEnd(5), l.map((q) => JSON.stringify(q)).join('  ').replaceAll('"', ''));
+} finally { b.close(); } process.exit(0);

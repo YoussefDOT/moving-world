@@ -1,5 +1,15 @@
 # Where Moving World stands (2026-12-28)
 
+## The coin hunt: the game loop (2026-12-28, night)
+Find a map in the box at any landmark, follow four red crosses, solve what stands there, carry the coin home, set it into the Coin Stone, turn the stone for four new ones. 12 of the 24 places have a ground for it, 12 kinds of puzzle in 4 layouts each = 48 coins = 100 %. Alone or together: everything follows how many people stand there. All about it, with the edge cases and how to test: docs/QUEST.md.
+Everything is made of wood, stone, rope, water and weight. New in the land: a flag mast, a map box and a coin drum at the twelve grounds; at the start the Coin Stone, a finger post and a line that gets a pennant for every finished round.
+Also new, from the user's list of that evening: the right mouse button turns the open map round, with a mouse picture that says so; a red pointer dot when choosing a bench; "E" is shown at once and every time at benches and everything one can use; the coin on the back of its carrier, with gold light and dust; walking pace 4.5 by default ( an old setting of exactly 2.4 is lifted once ); from the water one climbs back onto the Drowned Road ( src/player/swim.js ).
+**Sound of the puzzles** ( 2026-12-29 ): every right part is a dry knock, higher each time, until the drum springs open. See "How it sounds" in docs/QUEST.md.
+**Photographs**: 8 takes one ( src/ui/photos.js ): shutter, a print that slides into the corner, a file in the folder for downloads, an album in the menu and on the title page. P looks at the last one.
+**Travelling** between benches, "Go to them" and "Go to the first bench" need a map in everybody's hands and no coin on its way.
+My choices, ask whether they suit: number 9 hands the coin over, walking is a little quicker while a coin is on its way home, "First walk" saves from before start without a map.
+Not checked: how the 21 new sounds sound to a person, more than two real people, a real gamepad ( left trigger shows the map ), a weak computer.
+
 ## Menus, save states, travelling between benches, graphics (2026-12-28, evening)
 **Save states** ("walks", src/core/walks.js): as many as one likes, in IndexedDB of this browser; the one under way also goes to localStorage every 5 s ( `mw.live` ), because that still works while a page closes. Each has a picture (taken when the menu opens, on a bench, at a new place), its name, last place, share of the map, places found, time walked, date. Copy, rename, throw away. The old single save becomes "First walk" by itself.
 **Title page** (src/ui/title.js) over the living world; a click on a photograph lets it grow until one stands in it (src/ui/veil.js). The old gate page only installs and loads now. `?dev&title` shows it while developing.

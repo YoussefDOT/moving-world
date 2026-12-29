@@ -1,0 +1,15 @@
+// photos.js - the photographs one takes on a walk. Every one goes to the computer at once ( the folder for downloads ), and into an album in this browser that the menu shows.
+//   photos.list newest first: { id, at, place, w, h, big ( Blob ), small ( Blob ) }     add( blob, place ) -> photo     remove( id )     url( photo, 'big' | 'small' )     save( photo ) once more to the computer
+const DB = 'moving-world-photos', ask = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), two = (n) => String(n).padStart(2, '0');
+export const fileName = (p) => { const d = new Date(p.at); return `Moving World ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}${p.place ? ' ' + p.place.replace(/[^\w' -]/g, '') : ''}.jpg`; };
+export class Photos {
+  constructor() { this.db = null; this.list = []; this.urls = new Map(); this.subs = new Set(); this.ready = this.open(); }
+  async open() { try { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('photos', { keyPath: 'id' }); this.db = await Promise.race([ask(q), new Promise((_, no) => setTimeout(() => no(new Error('no answer')), 3000))]); this.db.onversionchange = () => { this.db.close(); this.db = null; }; const all = await ask(this.db.transaction('photos').objectStore('photos').getAll()); this.list = [...this.list, ...all.filter((p) => p?.big instanceof Blob)].sort((a, b) => b.at - a.at); this.tell(); } catch (e) { console.warn('photos', e); } }
+  on(fn) { this.subs.add(fn); } tell() { for (const f of this.subs) f(); }
+  async add(blob, place = '') {
+    const at = Date.now(), p = { id: at.toString(36) + Math.random().toString(36).slice(2, 6), at, place, w: 0, h: 0, big: blob, small: blob }; try { const b = await createImageBitmap(blob); p.w = b.width; p.h = b.height; const k = Math.min(1, 640 / b.width), c = new OffscreenCanvas(Math.round(b.width * k), Math.round(b.height * k)); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); p.small = await c.convertToBlob({ type: 'image/webp', quality: .82 }); } catch { /* the big one does as well */ }
+    this.list.unshift(p); this.tell(); if (this.db) try { await ask(this.db.transaction('photos', 'readwrite').objectStore('photos').put(p)); } catch (e) { p.loose = true; console.warn('photos', e); } return p; }
+  save(p) { const a = document.createElement('a'); a.href = this.url(p, 'big'); a.download = fileName(p); a.click(); }
+  url(p, size = 'small') { const k = p.id + size; let u = this.urls.get(k); if (!u) this.urls.set(k, u = URL.createObjectURL(p[size] ?? p.big)); return u; }
+  async remove(id) { this.list = this.list.filter((p) => p.id !== id); for (const s of ['small', 'big']) { const u = this.urls.get(id + s); if (u) URL.revokeObjectURL(u); this.urls.delete(id + s); } this.tell(); try { await ask(this.db.transaction('photos', 'readwrite').objectStore('photos').delete(id)); } catch { /* it was never kept */ } }
+}

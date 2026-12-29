@@ -6,13 +6,14 @@ export const PRESETS = {
   gopro: { label: 'Raw GoPro', bob: 1.0, look: 'handheld', horizonLock: 0, fov: 61, residual: .35, rollStep: .5, yawStep: .4, pace: 1 },
   still: { label: 'Still', bob: 0, look: 'direct', horizonLock: .65, fov: 56, residual: .12, rollStep: 0, yawStep: 0, pace: 1 },
 };
-const DEF = { preset: 'natural', bob: .70, fov: 56, sens: 1, pace: 2.4, blur: 0, invertY: false, volume: .85, narration: false, captions: true, grain: true, hints: true,
+const DEF = { preset: 'natural', bob: .70, fov: 56, sens: 1, pace: 4.5, blur: 0, invertY: false, volume: .85, narration: false, captions: true, grain: true, hints: true,
   camera: false, cameraId: null, headLook: 1, headTurn: true, headFlipX: false, headFlipY: false, mirrored: [], handSmooth: .5, handSignals: true, skin: .3, sleeve: 'linen',   // this line belongs to src/track
   dev: false,                                                                     // dev password given: camera hands may be used
   gfx: 'full', gfxOwn: {},                                                       // graphics: a level of src/render/quality.js, and single things set by hand
   name: '', outfit: 0, dress: {}, voices: 1, mic: null, loudspeakers: false };                      // walking together: dress = { outfit: [ four colours ] }
 const KEY = 'mw.settings';
 export const settings = { ...DEF, ...(() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })() };
+if (!settings.quick) { if (settings.pace === 2.4) settings.pace = DEF.pace; settings.quick = 1; }   // 2026-12-28: the quickest walk became the usual one. Whoever had never moved the slider gets it as well
 let ctx = null, together = null;
 // In company one pace holds for everybody: the host's, in metres per second. null = my own again
 export const setPace = (v) => { together = v; applySettings(); };

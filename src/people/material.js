@@ -85,6 +85,8 @@ export function createMaterial(S, weave) {
   const thin = select(is(CLOTH.check), float(.55), select(is(CLOTH.linen), float(.34), float(.05))).mul(hemmed).mul(saturate(wet).mul(-.5).add(1)); m.receivedShadowPositionNode = positionWorld.add(u.sunDir.mul(fabric.mul(saturate(dot(normalize(vN).mul(faceDirection), u.sunDir).negate().mul(4))).mul(.045)).add(u.sunDir.mul(slots[0].w.sub(1))));       // your own arm is drawn where your head is: it must not stand in the shade of your own turban
   m.setupLightingModel = () => new ClothLight({ fuzz: select(is(CLOTH.wool).or(is(CLOTH.stripe)), float(1.0), fabric.mul(.45)).mul(saturate(wet).oneMinus()), thin, soft: fabric });
   // somebody comes or goes: single points of the picture, another pattern in every one, so the eye sees a soft change
+  // whoever carries a coin home has gold about them: a rim of light on the cloth ( lips.w = how much, src/quest )
+  { const edge = normalView.dot(positionViewDirection).abs().oneMinus().clamp(0, 1).pow(3.4); m.emissiveNode = vec3(1, .60, .15).mul(edge.mul(2.3).add(.022)).mul(lips.w.max(0)).mul(u.time.mul(2.3).sin().mul(.10).add(1)); }
   { const n = interleavedGradientNoise(screenCoordinate.xy.add(float(frameId.mod(64)).mul(5.588238))), z = lips.z; m.maskNode = z.greaterThanEqual(0).select(n.greaterThanEqual(z), n.lessThan(z.add(1))); }
   return m;
 }

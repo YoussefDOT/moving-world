@@ -16,6 +16,8 @@ export const SOUNDS = {
   // shared moments: placed like everything other people do ( others.js ), also when they are your own hands
   micOn: near(-31, { wet: .04, keep: 1 }), micOff: near(-31, { wet: .04, keep: 1 }),
   stoneThrow: hand(-35, 1.5), stoneSkip: hand(-29, 3, { keep: 6 }), stonePlop: hand(-29, 3), teaPour: hand(-36, 1, { keep: 2 }), glassClink: hand(-32, 1, { wet: .25 }), glassSet: hand(-36, 1), kettle: hand(-39, 1.2, { keep: 2 }), handClasp: hand(-32, 1.2), clothGesture: hand(-37, 1.5, { keep: 6, wet: .15 }),
+  // the coin hunt: heard by everybody near, whoever did it
+  coinRing: hand(-27, 2.5, { wet: .45, keep: 3 }), coinSet: hand(-26, 2.5, { keep: 2 }), stoneTurn: hand(-26, 4, { keep: 1, wet: .4 }), plateDown: hand(-28, 3), plateUp: hand(-33, 3), clack: hand(-25, 8, { wet: .5 }), ratchet: hand(-33, 2.5, { keep: 6 }), potBreak: hand(-26, 5, { keep: 5, wet: .4 }), keyJingle: hand(-31, 5, { keep: 5, wet: .4 }), bucketFill: hand(-30, 2.5, { keep: 3 }), bucketPour: hand(-28, 2.5, { keep: 3 }), gutterTurn: hand(-31, 2.5), heave: hand(-28, 4), ballKnock: hand(-29, 3), petals: hand(-32, 2.5), flagUp: hand(-32, 6), stepUp: hand(-24, 3.5, { keep: 1, wet: .28 }), slip: hand(-28, 3.5, { keep: 2 }), coinTick: hand(-32, 3, { keep: 1, wet: .3 }), drumOpen: hand(-23, 4, { keep: 1, wet: .4 }), shutter: near(-31, { wet: .04, keep: 2 }),
   flush: at(-28, 8, { keep: 3, model: 'HRTF' }), wingsFar: at(-38, 8, { model: 'HRTF' }),
 };
 for (const n of FOLEY) SOUNDS[n] ??= at(-32, 4);

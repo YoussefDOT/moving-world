@@ -15,7 +15,7 @@ export function createJourney(ctx, saver, veil) {
     visit() { saver.save(true); walks.guest = true; ctx.visiting = null; chart()?.swap(null); api.fresh = true; },
     home() { ctx.visiting = null; const r = walks.mine; if (r) api.open(r.id); else { walks.guest = false; chart()?.swap(null); events.emit('no-walk'); } },
     async travel(id) {
-      const b = benchById[id], s = b && seatOf(b, ctx.seats); if (!s || api.busy) return false; api.busy = true;
+      const b = benchById[id], s = b && seatOf(b, ctx.seats); if (!s || api.busy) return false; const why = ctx.quest?.travel(); if (why) { ctx.quest.hud.tell(why); return false; } api.busy = true;
       try {
         await veil.shut('A while later', b.name); const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw); put({ x: s.x + fx * .5, z: s.z + fz * .5, yaw: s.yaw, pitch: 0, y: s.y - (s.h ?? .45) }); player.seat.quiet = 9; player.use.rest(s);
         for (let i = 0; i < 400 && player.seat.active && player.seat.state !== 'seated'; i++) player.seat.update(1 / 30); player.rig.pitch.set(player.rig.pitchT); events.emit('travelled', b); saver.save(true); await sleep(650);

@@ -1,0 +1,3 @@
+#!/bin/zsh
+# several checks side by side, their answers one after the other: tools/quest/par.sh "solo.mjs jar:3" "roll.mjs" ...
+d=$(mktemp -d); i=0; for a in "$@"; do node tools/quest/${=a} > "$d/$i" 2>&1 & i=$((i+1)); done; wait; for ((k=0;k<i;k++)); do cat "$d/$k"; done

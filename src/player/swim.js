@@ -33,7 +33,8 @@ export class Swim {
 		b.ground = g2; b.airT = 0; b.slopeV = 0;
 		if ( under !== this.under && Math.abs( eye ) > 0.03 ) { this.events.push( { type: under ? 'submerge' : 'surface', speed: Math.abs( b.vy ) } ); this.under = under; }
 		// climb onto docks, slabs and steep banks: 12 to 95 cm above the water, pushing towards it
-		if ( wl > 0.3 && this.sub > 0.7 && eye > - 0.25 ) { const dx = wish.x / wl, dz = wish.z / wl, t = W.support( p.x + dx * 0.66, p.z + dz * 0.66, lvl + 1.0 ), over = t.y - lvl; if ( over > 0.12 && over < 0.95 && t.y - p.y > 0.45 && t.ny > 0.7 ) { this.mantle = { t: 0, T: 1.05 + 0.6 * over, x0: p.x, y0: p.y, z0: p.z, x1: p.x + dx * 0.78, y1: t.y, z1: p.z + dz * 0.78 }; this.events.push( { type: 'climb', height: over } ); } }
+		// and back onto what lies just under the water ( the Drowned Road ): there the top must rise like a wall, a beach is simply walked up. Space alone is enough when one looks at it
+		if ( ( wl > 0.3 || this.up ) && this.sub > 0.7 && eye > - 0.25 ) { const lh = Math.hypot( look.x, look.z ) || 1, dx = wl > 0.3 ? wish.x / wl : look.x / lh, dz = wl > 0.3 ? wish.z / wl : look.z / lh; for ( const far of [ 0.66, 1.0 ] ) { const t = W.support( p.x + dx * far, p.z + dz * far, lvl + 1.0 ), over = t.y - lvl; if ( over > - 0.5 && over < 0.95 && t.y - p.y > ( over > 0.12 ? 0.45 : 0.7 ) && t.ny > 0.7 ) { this.mantle = { t: 0, T: 1.05 + 0.6 * Math.max( 0, over ), x0: p.x, y0: p.y, z0: p.z, x1: p.x + dx * ( far + 0.12 ), y1: t.y, z1: p.z + dz * ( far + 0.12 ) }; this.events.push( { type: 'climb', height: Math.max( 0.15, over ) } ); break; } } }
 		const d = Math.hypot( p.x - ox, p.z - oz ); b.moved += d; b.gspeed = d / h; b.speed = Math.hypot( b.v.x, b.v.z );
 	}
 	climb( h ) { const m = this.mantle, b = this.body; m.t += h / m.T; const t = sat( m.t ), uy = 0.62 * ss( 0, 0.45, t ) + 0.38 * ss( 0.4, 1, t ), ux = ss( 0.3, 1, t );                          // press up first, then the knee comes over

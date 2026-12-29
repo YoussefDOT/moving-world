@@ -1,0 +1,12 @@
+#quest { position: absolute; inset: 0; color: #f4efe2; text-align: center; }
+#qbig, #qline, #qerrand, #qnote { position: absolute; left: 50%; opacity: 0; width: max-content; max-width: min(88vw, 46em); text-wrap: balance; }
+#qbig { top: 23vh; font: 400 clamp(32px, 4.8vh, 60px)/1.15 "Hoefler Text", "Iowan Old Style", Palatino, Georgia, serif; text-shadow: 0 2px 22px #000a, 0 0 4px #0007; transform: translate(-50%, 10px) scale(.97); transition: opacity .9s ease, transform .9s ease; }
+#qbig.on { opacity: 1; transform: translate(-50%, 0); transition: opacity .35s ease, transform .55s cubic-bezier(.2, 1.3, .4, 1); }
+#qbig small, #qline small { display: block; font-family: ui-serif, "New York", Georgia, serif; opacity: .92; } #qbig small { margin-top: .45em; font-size: clamp(17px, 2.2vh, 25px); line-height: 1.35; }
+#qline { bottom: 19vh; transform: translateX(-50%); transition: opacity .7s ease; font: 400 clamp(20px, 2.6vh, 28px)/1.3 "Hoefler Text", "Iowan Old Style", Palatino, Georgia, serif; text-shadow: 0 1px 12px #000c; } #qline.on { opacity: .97; transition-duration: .25s; } #qline small { margin-top: .15em; font-size: clamp(15px, 1.8vh, 19px); }
+#qerrand { top: 3.2vh; transform: translateX(-50%); transition: opacity .9s ease; font: 400 clamp(15px, 1.9vh, 20px)/1.35 ui-serif, "New York", Georgia, serif; text-shadow: 0 1px 8px #000d, 0 0 2px #0009; } #qerrand.on { opacity: .92; }
+#qnote { color: color-mix(in oklab, #ffc94a var(--x, 0%), #f4efe2); top: 8.5vh; transform: translateX(-50%); transition: opacity .6s ease; font: 400 clamp(22px, 3vh, 34px)/1.2 "Hoefler Text", "Iowan Old Style", Palatino, Georgia, serif; text-shadow: 0 1px 12px #000c; font-variant-numeric: tabular-nums; } #qnote.on { opacity: .97; transition-duration: .15s; }
+@keyframes qpop { 0% { scale: calc(1.14 + .3 * var(--k, 0)); } 100% { scale: 1; } } #qnote.pop { animation: qpop .3s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { #qbig, #qbig.on, #qline, #qerrand, #qnote { transition-duration: .01s; } #qbig { transform: translate(-50%, 0); } #qnote.pop { animation: none; } }
+#quest.reading #qbig { top: 4vh; font-size: clamp(26px, 3.6vh, 44px); } #quest.reading #qline { bottom: calc(2.2vh + 76px); padding: 8px 20px 10px; border-radius: 12px; background: #14100cb8; }
+body:has(#title.on, #photo.on) #quest { display: none; } body:has(#pause.on) #quest { opacity: 0; }
