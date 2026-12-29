@@ -11,5 +11,9 @@ if (flags.dev) {
 } else {
   mountGate(gate, { invited: !!invite, onTitle: () => { const was = before(); game.ctx.modules.ui.title.show(invite && invite !== was?.room ? { room: invite } : was ? { ...was, back: true } : null, settings.name); } });
   onView(async (v) => { if (v !== 'WARMING' || game) return; try { if (import.meta.env.PROD) setManifest(await readWorldManifest()); await make((k, name, hint) => gate.built?.(k, hint)); game.start(); setWarm(); } catch (e) { console.error(e); gate.querySelector('[data-line]').textContent = e.message; } });
-  boot(); registerWorker({ onUpdateReady() {} });
+  boot(); registerWorker({
+    // before the walk, or on the title page with nothing open. Never in company, never while somebody types
+    free: () => !game?.ctx.net?.on && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '') && !document.querySelector('#pause.on, #photo.on, #veil.on') && (gate.isConnected || !!document.querySelector('#title.on')),
+    onUpdateReady: () => game?.ctx.modules.ui?.friends.tell?.('A new version is ready. It loads when you are back on the title page'),
+  });
 }

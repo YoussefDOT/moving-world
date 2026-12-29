@@ -96,6 +96,9 @@ Measured on about 90 real trees: hard flashes 0.3 to 0.6 per frame before, 0 aft
 Fixed on the way: raw frame at each change of the picture scale (TAAUNode.js), dust with a hard yes/no sun test (particles.js `glow`).
 Tools: tools/qa/still-flash.mjs (standing still, block jumps per frame), flash-live.mjs, flicker.mjs.
 
+## New versions appear by themselves (2026-12-29)
+Before, the stored version stayed until every window was closed or the page was hard refreshed. Now the page itself comes from the network first ( stored one after 3 s or offline ), a new worker never waits, and the version before stays stored so that a running walk keeps its files. A page left open looks every ten minutes and renews itself before the walk or on the title page, never in a walk, in company or while somebody types ( `free` in src/main.js ). Test: `node tools/pwa/update-check.mjs <old build> <this build> <later build>`.
+
 ## Online (2026-12-27)
 Repo: https://github.com/YoussefDOT/moving-world. Every push to `main` builds and publishes https://youssefdot.github.io/moving-world/ (.github/workflows/pages.yml).
 The site sits in a folder there, so paths start from `BASE` (src/core/paths.js); at home it is still `/`. `shots/` and `assets-src/` are not in the repo.
