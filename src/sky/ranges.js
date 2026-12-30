@@ -1,9 +1,9 @@
 // Distant mountain ranges, baked once: a camera-centred polar height field (five eroded ridge rings, tallest to the north, open to the
 // west where the sun sits) and a first-hit panorama of it. Nobody ever reaches them, so the panorama never needs a new bake.
 import { StorageTexture, HalfFloatType, RepeatWrapping } from 'three/webgpu';
-import { Fn, wgsl, wgslFn, texture, globalId, textureStore } from 'three/tsl';
-import { bare } from './tex.js';
-export const RW = 4096, RH = 512, EYE0 = 100;
+import { Fn, wgsl, wgslFn, texture, globalId, textureStore, uvec2 } from 'three/tsl';
+import { PANO, bare } from './tex.js';
+export const EYE0 = 100;
 const lib = wgsl(`
 const PNA:f32=4096.0;const PNR:f32=384.0;const PR0:f32=1.7;const PRL:f32=2.2407;const TLO:f32=-0.10;const THI:f32=0.20;
 fn r_h(p:vec2f)->vec2f{var q=fract(vec3f(p.xyx)*vec3f(0.1031,0.1030,0.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy)*2.0-1.0;}
@@ -32,11 +32,11 @@ const pano = wgslFn(`fn r_pano(px:vec2f,tH:texture_2d<f32>)->vec4f{let te=mix(TL
  for(var j=0;j<i32(PNR);j++){let r=r_rad(f32(j));let c=textureLoad(tH,vec2i(x,j),0);let e=(c.r-100.0)/(r*1000.0)-r*0.0000785;
   if(e>=te&&j>0){let f=clamp((te-pe)/max(e-pe,1e-6),0.0,1.0);let q=mix(ph,c,f);return vec4f(mix(r_rad(f32(j)-1.0),r,f),q.g,q.b,1.0);}best=max(best,e);pe=e;ph=c;}
  return vec4f(15.0,0.0,0.0,clamp((best-te)/((THI-TLO)/512.0)+1.0,0.0,1.0));}`, [lib]);
-export function createRanges(renderer) {
+export function createRanges(renderer, map) {
   const make = (w, h, n) => { const t = new StorageTexture(w, h); t.type = HalfFloatType; t.wrapS = RepeatWrapping; return bare(t, n); };
-  const a = make(4096, 384, 'sky.polar'), b = make(4096, 384, 'sky.polar2'), map = make(RW, RH, 'sky.ranges'), px = globalId.xy.toVec2();
+  const a = make(4096, 384, 'sky.polar'), b = make(4096, 384, 'sky.polar2'), px = globalId.xy.toVec2();
   renderer.compute(Fn(() => { textureStore(a, globalId.xy, polar({ px })).toWriteOnly(); })().compute([512, 48, 1], [8, 8]));
   renderer.compute(Fn(() => { textureStore(b, globalId.xy, horizon({ px, tP: texture(a) })).toWriteOnly(); })().compute([512, 48, 1], [8, 8]));
-  renderer.compute(Fn(() => { textureStore(map, globalId.xy, pano({ px, tH: texture(b) })).toWriteOnly(); })().compute([512, 64, 1], [8, 8]));
+  renderer.compute(Fn(() => { textureStore(map, globalId.xy.add(uvec2(0, PANO.ranges)), pano({ px, tH: texture(b) })).toWriteOnly(); })().compute([512, 64, 1], [8, 8]));
   return { map, free() { a.dispose(); b.dispose(); } };
 }

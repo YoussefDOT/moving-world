@@ -23,6 +23,7 @@ export async function launch({ port = 9333, w = 1920, h = 1080, headless = true,
     const n = ++id, t = setTimeout(() => { wait.delete(n); j(new Error(`${method} did not answer in ${limit / 1000}s`)); }, limit);
     wait.set(n, { r: (x) => { clearTimeout(t); r(x); }, j: (e) => { clearTimeout(t); j(e); } }); ws.send(JSON.stringify({ id: n, method, params })); });
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+  if (process.env.LEAST) await send('Page.addScriptToEvaluateOnNewDocument', { source: (await import('./render/least.mjs')).hook(false) });     // a computer that offers only the guaranteed limits
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   return { logs, send,
     // the camera hands are behind the dev password: tests of src/track open that door before the page loads

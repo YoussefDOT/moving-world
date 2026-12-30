@@ -1,10 +1,10 @@
 // Raymarched cloud panorama. One tile per frame goes into the hidden map; when it is complete the two maps cross-fade.
 // Channels are lighting scalars (R sun, G ambient, B haze, A transmittance), so the colour follows the mood at once.
 // Each map remembers the drift it was baked with and is reprojected onto the moving cloud layer, so the motion is continuous.
-import { StorageTexture, HalfFloatType, RepeatWrapping, Vector2, Vector3, Vector4 } from 'three/webgpu';
-import { Fn, wgsl, wgslFn, uniform, texture3D, globalId, textureStore } from 'three/tsl';
-import { bare } from './tex.js';
-export const CW = 4096, CH = 1024, TH = 64;
+import { Vector2, Vector3, Vector4 } from 'three/webgpu';
+import { Fn, wgsl, wgslFn, uniform, texture3D, globalId, textureStore, uvec2 } from 'three/tsl';
+import { PANO } from './tex.js';
+export const CW = PANO.w, CH = PANO.cloud, TH = 64;
 const cloudLib = wgsl(`
 fn c_rm(v:f32,a:f32,b:f32)->f32{return clamp((v-a)/(b-a),0.0,1.0);}
 fn c_cov(q:vec3f,tN:texture_3d<f32>,sN:sampler,cov:f32)->f32{let w=textureSampleLevel(tN,sN,vec3f(q.x,3.0,q.z)*0.0213,0.0).r;let w2=textureSampleLevel(tN,sN,vec3f(q.x+q.z*0.31,9.0,q.z-q.x*0.31)*0.071,0.0).r;return clamp(cov+(w-0.5)*1.4+(w2-0.5)*1.0,0.0,1.0);}
@@ -41,17 +41,16 @@ const cloudPx = wgslFn(`fn cloudPx(px:vec2f,tN:texture_3d<f32>,sN:sampler,sd:vec
 // One tile a frame. Rows near the horizon look through the longest paths and cost ten times as much as the rows overhead, so their tiles are narrower.
 const WIDTHS = Array.from({ length: CH / TH }, (_, r) => (r >= 2 && r <= 4 ? 64 : r >= 1 && r <= 7 ? 128 : 256));
 const TILES = WIDTHS.flatMap((w, r) => Array.from({ length: CW / w }, (_, k) => [k * w, r * TH, w])), N = TILES.length, STEP = 173; // STEP shares no factor with N: the tiles are visited in a scattered order
-export function createClouds(noise) {
-  const make = (n) => { const t = new StorageTexture(CW, CH); t.type = HalfFloatType; t.wrapS = RepeatWrapping; return bare(t, 'sky.cloud' + n); };
-  const maps = [make('A'), make('B')], off = [uniform(new Vector2()), uniform(new Vector2())], fade = uniform(0), layer = uniform(2.1); // fade 0 = map 0, 1 = map 1
+export function createClouds(noise, pano) {
+  const maps = [0, 1], off = [uniform(new Vector2()), uniform(new Vector2())], fade = uniform(0), layer = uniform(2.1); // fade 0 = map 0, 1 = map 1
   const P = { org: uniform(new Vector2()), sd: uniform(new Vector3(0, 1, 0)), shape: uniform(new Vector4(.5, 20, 1.4, 3)), off: uniform(new Vector3()) };
   const dim = uniform(new Vector2(CW, CH));
   const kernel = (map, groups) => Fn(() => { const px = globalId.xy.toVec2().add(P.org).toVar();
-    textureStore(map, px.toUVec2(), cloudPx({ px, tN: texture3D(noise.n3), sN: noise.smp3(), sd: P.sd, cov: P.shape.x, dens: P.shape.y, bs: P.shape.z, tp: P.shape.w, off: P.off, dim })).toWriteOnly(); })().compute(groups, [8, 8]);
+    textureStore(pano, px.toUVec2().add(uvec2(0, map * CH)), cloudPx({ px, tN: texture3D(noise.n3), sN: noise.smp3(), sd: P.sd, cov: P.shape.x, dens: P.shape.y, bs: P.shape.z, tp: P.shape.w, off: P.off, dim })).toWriteOnly(); })().compute(groups, [8, 8]);
   const tile = maps.map((m) => ({ 64: kernel(m, [8, TH / 8, 1]), 128: kernel(m, [16, TH / 8, 1]), 256: kernel(m, [32, TH / 8, 1]) })), strip = maps.map((m) => kernel(m, [CW / 8, TH / 8, 1]));
   const drift = new Vector2(); let shown = 0, state = 'fade', i = 0, t = 0;
   const latch = (m, b) => { layer.value = m.cbase + (m.ctop - m.cbase) * .4; P.sd.value.copy(m.sd); P.shape.value.set(m.cov, m.cden, m.cbase, m.ctop); P.off.value.set(drift.x, 0, drift.y); off[b].value.copy(drift); };
-  return { maps, off, fade, layer, drift, N, tile, P,
+  return { off, fade, layer, drift, N, tile, P,
     /** Bake a whole map now (load, teleport, forced mood). */
     fill(renderer, m) { const b = 1 - shown; latch(m, b); for (let y = 0; y < CH; y += TH) { P.org.value.set(0, y); renderer.compute(strip[b]); } shown = b; fade.value = b; state = 'wait'; t = 0; i = 0; },
     update(renderer, dt, m, wind) {

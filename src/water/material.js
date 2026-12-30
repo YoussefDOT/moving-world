@@ -3,7 +3,7 @@
 import { MeshBasicNodeMaterial, NoBlending, FrontSide, BackSide, FramebufferTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, If, Loop, Break, abs, asin, float, ivec2, textureLoad, vec2, vec3, vec4, max, min, mix, clamp, dot, exp, pow, sqrt, fract, floor, smoothstep, normalize, reflect, refract, length, attribute, uniform, mrt, packNormalToRGB, texture, sin,
   cameraViewMatrix, cameraProjectionMatrix, cameraNear, cameraFar, positionWorld, positionView, positionGeometry, normalGeometry, positionPrevious, modelWorldMatrix, varying, step, Discard, screenUV, screenCoordinate, frameId, normalWorldGeometry, perspectiveDepthToViewZ, getScreenPositionAndDepth, getScreenPosition, interleavedGradientNoise, velocity } from 'three/tsl';
-import { u } from '../core/uniforms.js'; import { bare, tiling, picture } from './tex.js';
+import { u } from '../core/uniforms.js'; import { layers, tiling, picture } from './tex.js';
 
 export const IOR = 1.333, F0 = .0201, LIFT = 1.6;
 // absorption a (1/m) at R 650, G 550, B 450 nm; deep = irradiance reflectance of an endless column; b = haze density for the lens under water; wind = how much breeze reaches the surface
@@ -21,7 +21,7 @@ export const packBody = (t) => { const w = WATER[t]; return { type: t, haze: w.b
 /** One copy of colour and depth per frame, taken from the first water mesh that draws. Plain texture() nodes read it. */
 export class SceneCopy {
   constructor() {
-    const c = this.color = new FramebufferTexture(1, 1); c.type = HalfFloatType; bare(c); c.generateMipmaps = false; c.name = 'Water colour copy';
+    const c = this.color = new FramebufferTexture(1, 1); c.type = HalfFloatType; c.generateMipmaps = false; c.name = 'Water colour copy';
     this.depth = new DepthTexture(1, 1, FloatType); this.depth.name = 'Water depth copy'; this.c = texture(c); this.d = texture(this.depth); this.frame = -1; this.rt = null;
     this.hook = (r) => { if (r._precompilationState) return; const rt = r.getRenderTarget(), f = r.info.frame; if (!rt?.depthTexture || (this.frame === f && this.rt === rt)) return; this.frame = f; this.rt = rt;
       for (const t of [this.color, this.depth]) { if (t.image.width !== rt.width || t.image.height !== rt.height) { t.image.width = rt.width; t.image.height = rt.height; t.needsUpdate = true; } r.copyFramebufferToTexture(t); } };
@@ -42,7 +42,7 @@ export class SunTap {
 
 export function createKit(ctx, { waves, foam, ripples, touch, copy, sun }) {
   const K = { wind: uniform(.35), gust: uniform(1), rippleGain: uniform(2.6), rippleCaustic: uniform(12), caustic: uniform(1), microVar: uniform(.0007), glint: uniform(1), eyeBodyLevel: uniform(0), mirrorY: uniform(0), mirrorFade: uniform(.36) };
-  const T = tiling, C = picture, slope = T(waves.slope), curv = T(waves.curv), foamT = T(foam), rip = T(ripples.tex), tch = T(touch.tex), scene = C(copy.color), obj = (k) => uniform(k[0] === 'a' ? new Vector3(1, 1, 1) : new Vector4()).onObjectUpdate(({ object }) => object.userData.water[k]);
+  const T = tiling, C = picture, [slope, curv, foamT] = layers([waves.slope, waves.curv, foam], 'Waves and foam'), rip = T(ripples.tex, slope), tch = T(touch.tex, slope), scene = C(copy.color), obj = (k) => uniform(k[0] === 'a' ? new Vector3(1, 1, 1) : new Vector4()).onObjectUpdate(({ object }) => object.userData.water[k]);
   const RW = ripples.N * ripples.dx, TW = touch.N * touch.dx, body = { a: obj('a'), d: obj('d'), m: obj('m'), a2: obj('a2'), d2: obj('d2'), m2: obj('m2') };                                       // m: mirror weight, level, turbulence gain, foam gain
   // two-phase advection in world space: no spline uv, so no stretching in bends and no seam where waters meet. Contrast is kept constant through the cycle.
   const flowTap = (tex, xz, U, tile, T) => { const n = slope.sample(xz.div(64)).z.mul(34), t = u.time.div(T).add(n).toVar(), p0 = fract(t).toVar(), p1 = fract(t.add(.5)).toVar(), w0 = p0.mul(2).sub(1).abs().oneMinus().toVar(), w1 = w0.oneMinus().toVar(), J = vec2(.24, .2083333);

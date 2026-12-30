@@ -1,0 +1,10 @@
+// Runs in the page before the game: offers the limits WebGPU guarantees and no more ( unless full ), and notes in __lim what every pipeline uses.
+// Any test on such a computer: LEAST=1 node tools/...   ( tools/cdp.mjs )
+export const hook = (full) => `(() => { const full = ${full}, base = { maxSampledTexturesPerShaderStage: 16, maxSamplersPerShaderStage: 16, maxStorageBuffersPerShaderStage: 8, maxInterStageShaderVariables: 16, maxUniformBuffersPerShaderStage: 12, maxStorageTexturesPerShaderStage: 4 };
+  const S = globalThis.__lim = { rows: {}, bad: [], offered: null, features: null }, P = GPUDevice.prototype, get = Object.getOwnPropertyDescriptor(GPUAdapter.prototype, 'limits').get;
+  Object.defineProperty(GPUAdapter.prototype, 'limits', { get() { const l = get.call(this); return new Proxy(l, { get: (t, k) => { const v = t[k]; return !full && k in base ? Math.min(v, base[k]) : typeof v === 'function' ? v.bind(t) : v; } }); } });
+  const rd = GPUAdapter.prototype.requestDevice; GPUAdapter.prototype.requestDevice = async function (d) { const l = get.call(this); S.offered = Object.fromEntries(Object.keys(base).map((k) => [k, l[k]])); S.features = [...this.features]; return rd.call(this, d); };
+  const cg = P.createBindGroupLayout, cl = P.createPipelineLayout; P.createBindGroupLayout = function (d) { const r = cg.call(this, d); r.__e = [...d.entries]; return r; }; P.createPipelineLayout = function (d) { const r = cl.call(this, d); r.__e = d.bindGroupLayouts.flatMap((g) => g?.__e ?? []); return r; };
+  const count = (e, s) => { const o = { tex: 0, smp: 0, sto: 0, ubo: 0 }; for (const b of e) if (b.visibility & s) { if (b.texture || b.externalTexture) o.tex++; if (b.sampler) o.smp++; if (b.buffer) (b.buffer.type ?? 'uniform') === 'uniform' ? o.ubo++ : o.sto++; } return o; };
+  const note = (d) => { const e = d.layout?.__e; if (e) S.rows[d.label || '?'] = { v: count(e, 1), f: count(e, 2), c: count(e, 4) }; };
+  for (const k of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline', 'createComputePipelineAsync']) { const f = P[k]; P[k] = function (d) { note(d); return f.call(this, d); }; } })();`;

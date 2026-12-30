@@ -1,7 +1,7 @@
 // Sky, light and air. Owns the sun, the sky light, the clouds, the fog and the blended mood that everything else reads from ctx.mood.
 import { Vector2, Vector3, Vector4 } from 'three/webgpu';
 import { Fn, uniform, mix, round, smoothstep, positionWorld } from 'three/tsl';
-import { tap2 } from './tex.js';
+import { tap2, panorama } from './tex.js';
 import { MOODS, MOOD_ID, EMBER, emptyMood, mixMoods, crawl, retune } from './moods.js';
 import { createNoise } from './noise.js'; import { createAtmosphere } from './atmosphere.js'; import { createClouds } from './clouds.js'; import { createRanges } from './ranges.js';
 import { createAir } from './air.js'; import { createDome } from './dome.js'; import { createSea } from './sea.js'; import { createHorizon } from './horizon.js'; import { createParticles, createSpeckPass } from './particles.js'; import { SkyLight } from './light.js'; import { createWeather } from './weather.js';
@@ -26,11 +26,11 @@ export async function create(ctx) {
     const dx = x - EMBER.x - L * Math.round((x - EMBER.x) / L), dz = z - EMBER.z - L * Math.round((z - EMBER.z) / L), e = Math.min(1, Math.max(0, 1.25 - Math.hypot(dx, dz) / EMBER.r)), em = e * e * (3 - 2 * e);
     for (let i = 0; i < 12; i++) target[i] *= (1 - em) / (s || 1); target[12] = em;
   }
-  const noise = createNoise(renderer), atm = createAtmosphere(), clouds = createClouds(noise), ranges = createRanges(renderer); ranges.free();
+  const noise = createNoise(renderer), atm = createAtmosphere(), pano = panorama(), clouds = createClouds(noise, pano), ranges = createRanges(renderer, pano); ranges.free();
   if (forced >= 0) ctx.field = Object.assign(Object.create(field), { biomes(x, z, o) { o.fill(0); if (forced < 12) o[forced] = 1; else o[7] = 1; return o; } });
   const horizon = createHorizon(ctx);
   const air = createAir(ctx, noise, S, forced, horizon); ctx.field = field;
-  const dome = createDome({ atm, clouds, ranges, noise, air, S }); scene.add(dome.mesh); scene.fogNode = air.fogNode;
+  const dome = createDome({ atm, clouds, pano, noise, air, S }); scene.add(dome.mesh); scene.fogNode = air.fogNode;
   const sea = createSea({ renderer, noise, S, air, hz: horizon, SEA }); scene.add(sea.mesh); const specks = createSpeckPass(ctx); let motes = null;
 
   // About a fifth of the land lies under drifting cloud shade, in patches of 100 to 300 m; the start offset leaves the first hill, the lawn and the tower in the sun.

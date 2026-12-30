@@ -1,7 +1,7 @@
 // One 128^3 tiling noise for clouds, fog and mist, and one 1024^2 tiling 2D set for cloud shadows and high streaks.
 import { Storage3DTexture, StorageTexture, RepeatWrapping, UnsignedByteType, RGBAFormat } from 'three/webgpu';
 import { Fn, wgsl, wgslFn, globalId, textureStore, storageTexture3D, vec3 } from 'three/tsl';
-import { LIN, bare } from './tex.js';
+import { LIN, bare, hostSampler } from './tex.js';
 const lib = wgsl(`
 fn n_h3(p:vec3f)->vec3f{var q=fract(p*vec3f(0.1031,0.1030,0.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yxx)*q.zyx);}
 fn n_g(p:vec3f,per:f32)->f32{let i=floor(p);let f=fract(p);let u=f*f*f*(f*(f*6.0-15.0)+10.0);var r=0.0;for(var k=0;k<8;k++){let o=vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2));let g=n_h3(((i+o)%per+per)%per+0.5)*2.0-1.0;let w=mix(1.0-u,u,o);r+=dot(g,f-o)*w.x*w.y*w.z;}return r;}
@@ -20,7 +20,7 @@ const bake2 = wgslFn(`fn bake2(px:vec2f)->vec4f{let p=(px+0.5)/1024.0;
  return vec4f(clamp(m+l,0.0,1.0),clamp(st*1.1+0.5,0.0,1.0),clamp(b*0.75+0.5,0.0,1.0),clamp(f*0.75+0.5,0.0,1.0));}`, [lib]);
 export function createNoise(renderer) {
   const n3 = new Storage3DTexture(128, 128, 128); n3.format = RGBAFormat; n3.type = UnsignedByteType; n3.wrapS = n3.wrapT = n3.wrapR = RepeatWrapping; bare(n3, 'sky.noise3');
-  const n2 = new StorageTexture(1024, 1024); n2.type = UnsignedByteType; n2.wrapS = n2.wrapT = RepeatWrapping; bare(n2, 'sky.noise2');
+  const n2 = new StorageTexture(1024, 1024); n2.type = UnsignedByteType; n2.name = 'sky.noise2'; hostSampler(n2);
   renderer.compute(Fn(() => { textureStore(storageTexture3D(n3), globalId, bakeN({ px: vec3(globalId) })).toWriteOnly(); })().compute([32, 32, 32], [4, 4, 4]));
   renderer.compute(Fn(() => { textureStore(n2, globalId.xy, bake2({ px: globalId.xy.toVec2() })).toWriteOnly(); })().compute([128, 128, 1], [8, 8]));
   return { n3, n2, smp3: LIN };
