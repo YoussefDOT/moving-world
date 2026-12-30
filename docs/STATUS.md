@@ -5,6 +5,7 @@ A friend on Fedora saw grass, flowers and trees, but sky where the ground should
 Now all three use 16, everything else less, and it looks as before: samplers belong to textures that are read anyway ( src/sky/tex.js, src/water/tex.js ), both cloud maps and the far ranges lie in one picture, waves and foam are layers of one texture. **These three are full: a new texture there means taking one out.**
 Test: `node tools/render/limits.mjs` ( 50 s ). Any other test on such a computer: `LEAST=1 node tools/...`.
 **Version**: at the top right of the title page. It is the number of commits, so it grows with every push ( vite.config.js ). An ordinary refresh brings a new version; tools/pwa/update-check.mjs presses it.
+**Own shadow a late blob** ( reported the same day ): the shadow maps lay round whichever camera a material was last prepared for, and beside still water that was the mirror of the lake. Now always round the walker's eyes ( `camera` in ClipmapShadowNode.js ). Found by reading; NOT yet looked at in the running game, the user was playing: walk to a lake, away again, and look at your shadow.
 
 ## The coin hunt: the game loop (2026-12-28, night)
 Find a map in the box at any landmark, follow four red crosses, solve what stands there, carry the coin home, set it into the Coin Stone, turn the stone for four new ones. 12 of the 24 places have a ground for it, 12 kinds of puzzle in 4 layouts each = 48 coins = 100 %. Alone or together: everything follows how many people stand there. All about it, with the edge cases and how to test: docs/QUEST.md.

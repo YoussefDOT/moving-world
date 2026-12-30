@@ -12,7 +12,7 @@ export async function create({ canvas, walks = null, spawn, firstBench = spawn, 
   const ctx = { renderer, scene, camera, canvas, resize, walks, u, assets, events: new Events(), post, grade, spawn, firstBench, flags, quality: { scale: flags.scale ?? 2 / 3, grass: 1, trees: 1, shadows: 1, volumetrics: 1 }, modules: {} };
   if (flags.at) { const [x, z, h = 0, p = 0, eye = 0] = flags.at; ctx.spawn = { x, z, yaw: -h * Math.PI / 180, pitch: p * Math.PI / 180 }; ctx.eyeLift = eye; }
   const sun = new DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.position.copy(sunVector(34)).multiplyScalar(100); scene.add(sun, sun.target);
-  ctx.sun = sun; ctx.shadow = new ClipmapShadowNode(sun); sun.shadow.shadowNode = ctx.shadow; ctx.setSun = (elev, az) => { sunVector(elev, az); u.sunDir.value.copy(SUN); sun.position.copy(SUN).multiplyScalar(100); sun.updateMatrixWorld(); }; ctx.setSun(34);
+  ctx.sun = sun; ctx.shadow = new ClipmapShadowNode(sun, { camera }); sun.shadow.shadowNode = ctx.shadow; ctx.setSun = (elev, az) => { sunVector(elev, az); u.sunDir.value.copy(SUN); sun.position.copy(SUN).multiplyScalar(100); sun.updateMatrixWorld(); }; ctx.setSun(34);
   sun.color.setRGB(9, 7.8, 6.3); ctx.hemi = new HemisphereLight(0xffffff, 0xffffff, 1); ctx.hemi.color.setRGB(.9, 1.25, 1.7); ctx.hemi.groundColor.setRGB(.35, .36, .22); scene.add(ctx.hemi);
   onProgress(.02, 'land');
   await loadWorld(ctx);

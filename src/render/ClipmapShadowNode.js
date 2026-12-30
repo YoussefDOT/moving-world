@@ -25,10 +25,10 @@ export class ClipmapShadowNode extends THREE.ShadowBaseNode {
 
   static get type() { return 'ClipmapShadowNode'; }
 
-  constructor( light, { radii = [ 14, 50, 200 ], every = [ 1, 3, 8 ], mapSizes = [ 2048, 2048, 2048 ], reach = 300 } = {} ) {
+  constructor( light, { radii = [ 14, 50, 200 ], every = [ 1, 3, 8 ], mapSizes = [ 2048, 2048, 2048 ], reach = 300, camera = null } = {} ) {
     super( light );
     this.radii = radii; this.every = every; this.reach = reach;
-    this.viewCamera = null; this._frameId = - 1; this._tick = 0;
+    this.camera = camera; this.viewCamera = null; this._frameId = - 1; this._tick = 0;
     this.lights = radii.map( ( r, i ) => {
       const l = new THREE.Object3D(); l.name = `Clip ${ i }`; l.castShadow = true; l.target = new THREE.Object3D();
       const s = l.shadow = light.shadow.clone();
@@ -48,7 +48,9 @@ export class ClipmapShadowNode extends THREE.ShadowBaseNode {
   build( builder ) { builder.addSequentialNode( this ); return super.build( builder ); } // our updateBefore() must run before the child shadow nodes
 
   setup( builder ) {
-    this.viewCamera = builder.camera;
+    // The maps lie round the walker's eyes, always. builder.camera is whoever a material is being prepared for, also the mirror of a lake: that one is moved every few frames and
+    // left behind when one walks on, and then one's own shadow came late and out of the coarse maps
+    this.viewCamera = this.camera ?? this.viewCamera ?? builder.camera;
     return Fn( ( b ) => {
       this.setupShadowPosition( b );
       normalWorld.toVar();                                   // evaluate outside the If blocks, see three.js #35805
