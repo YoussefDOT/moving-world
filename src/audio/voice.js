@@ -13,9 +13,9 @@
 // - A remote WebRTC track is silent in Web Audio until a media element holds the stream too. A muted one is enough; measured with dev/voice.html.
 // - echoCancellation: true removes everything Chrome itself plays from the microphone, Web Audio included ( kChromeWideEchoCancellation, on by default on Windows, macOS, Linux ). So no loopback connection is needed: it would cost delay and
 //   the stereo picture. 'all' also removes other programs but holds the microphone back by 170 ms, 'remote-only' knows nothing of Web Audio: neither is asked for.
-import { near, len } from './engine.js'; import { makeWay } from './paths.js'; import { Slap } from './echo.js';
+import { PEOPLE } from '../core/crowd.js'; import { near, len } from './engine.js'; import { makeWay } from './paths.js'; import { Slap } from './echo.js';
 const { min, max, abs, sqrt, sin, cos, exp } = Math, clamp = (x, a, b) => min(b, max(a, x)), ease = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, g10 = x => 10 ** (x / 20);
-export const SEATS = 8, ME = SEATS, END = 46, CALL = 3, LEVEL = 2;                  // people at once ( the ninth input is your microphone ); metres; a call reaches 1 + 3 times as far; dB over the desk's -23
+export const SEATS = PEOPLE, ME = SEATS, END = 46, CALL = 3, LEVEL = 2;                  // people at once ( the input after them is your microphone ); metres; a call reaches 1 + 3 times as far; dB over the desk's -23
 // Talking falls by 5 dB to 6 m, 16 dB to 15 m, 34 dB to 30 m, and is gone at 46: steeper than nature, because the ear stops following words long before it stops hearing a voice
 export const fall = d => { if (d >= END) return 0; const w = 1 - (d / END) ** 2; return (1 + (d / 6) ** 2) ** -.85 * w * w; };
 export const dull = d => 20000 / (1 + (d / 7) ** 1.8);                                 // 11 kHz at 6 m, 4 at 15, 1.4 at 30

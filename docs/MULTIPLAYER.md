@@ -47,7 +47,7 @@ Gestures (`act.id`): `salaam` (right hand to the heart, a small bow), `wave`, `p
 ctx.people = {
   OUTFITS: [{ id, name, colors: [4 defaults], slots: ['Head cloth', 'Cloak', 'Tunic', 'Sash'] }],   // for the menu
   add(subject) -> figure, remove(id), self,       // self: your own figure, seen only as shadow and reflection. people builds that subject from ctx.player and settings.look
-  max: 8,
+  max: 12,                  // yourself included: PEOPLE in src/core/crowd.js
 }
 figure = { subject, mouth: { x, y, z }, hand(side, out), setLook(look), height }
 ```
@@ -72,6 +72,7 @@ ctx.net = { on, me: { id }, host: bool, room, peers: Map(id -> { subject, figure
 Events: `net-join`, `net-leave`, `net-host`, `net-state`.
 
 ## How it works
+- Twelve people fit into one walk, the host included: `PEOPLE` in src/core/crowd.js for everything in the game, `MAX` in server/worker.js for the room. Change both and put the server online first ( `npm run deploy` in `server/` ). The thirteenth is told that the walk is full.
 - `server/` is a small Cloudflare Worker with one Durable Object per room. It introduces people, knows who came first (the host) and nothing else. Nothing is stored, nothing is logged. Run it at home with `npm run dev` in `server/` (port 8787).
 - Movement (38 bytes, 20 times a second, 5 when standing) and voices go directly between browsers over WebRTC. When two browsers cannot reach each other for 9 s, their positions go through the server 8 times a second; voices then need a relay (see below).
 - Every browser moves only its own walker. Others are shown about 0.1 to 0.15 s late, which is what keeps them smooth (`motion.js`). Nobody waits for the network.
@@ -97,4 +98,4 @@ Done on 2026-12-27: server `moving-world-rooms` on the owner's Cloudflare accoun
 
 ## Tests
 With `npm run dev` in `server/` and `node node_modules/vite/bin/vite.js --config dev/net.vite.config.js`:
-`tools/net/room.mjs` (server, 5 s), `motion.mjs` (smoothness on bad networks, 1 s, needs nothing), `walk.mjs [part ..]` (two real browsers), `rough.mjs` (no direct line, server gone, reload, rubbish), `menu.mjs` (menu, dev password), `crowd.mjs [n]` (several browsers), `voice.mjs` (a voice from one to the other), `mic.mjs` (quiet, normal and loud microphones, the test in the menu), `invite.mjs` (the built version from the link to standing beside each other), `map.mjs` (friends on the map, and seen reading).
+`tools/net/room.mjs` (server, 5 s), `motion.mjs` (smoothness on bad networks, 1 s, needs nothing), `walk.mjs [part ..]` (two real browsers), `rough.mjs` (no direct line, server gone, reload, rubbish), `menu.mjs` (menu, dev password), `crowd.mjs [n]` (several browsers), `twelve.mjs` (a full walk, light on the computer), `voice.mjs` (a voice from one to the other), `mic.mjs` (quiet, normal and loud microphones, the test in the menu), `invite.mjs` (the built version from the link to standing beside each other), `map.mjs` (friends on the map, and seen reading).

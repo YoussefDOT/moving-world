@@ -1,4 +1,10 @@
-# Where Moving World stands (2026-12-30)
+# Where Moving World stands (2027-01-02)
+
+## Twelve people in one walk (2027-01-02)
+It was eight. `PEOPLE` in src/core/crowd.js makes room for figures, voices, the map, tea and the upscaler, `MAX` in server/worker.js does so for the room: change both, server first.
+On the way: a newcomer calls eleven others at once, so the server lets through 240 messages a second and person instead of 60; friends who arrive at the same moment each have a place of their own ( `ROUND` in src/net/index.js ); ball, jar and rope ask for the hands of six at most ( `hands` in src/quest/ground.js ), else twelve people of whom half look on could not solve them.
+Test: `nice -n 15 node tools/net/twelve.mjs` ( 20 s, light on the computer: one real game and eleven walkers without a picture ). Twelve real games at once are too much for 16 GB.
+Not checked: twelve real people in twelve homes ( each one sends their voice eleven times, about 0.5 to 1 Mbit/s up ), how the three puzzles feel with many people, speed with twelve in the full world at Full graphics.
 
 ## The ground was missing on a friend's Linux computer, and version numbers (2026-12-30)
 A friend on Fedora saw grass, flowers and trees, but sky where the ground should be. WebGPU guarantees only 16 textures per shader stage; this Mac offers 48, some Linux drivers no more than the 16. The ground used 18, the water 23, the paper of the map 17: such a material is refused and simply not drawn. Made to happen here by offering the browser only the guaranteed limits: same picture. Waiting for the friend to say it is gone.

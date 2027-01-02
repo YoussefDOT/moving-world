@@ -9,7 +9,7 @@
 // text out    { hi: { id, slot, host, people: [ { id, slot, gone? } ] } }   { join: { id, slot } }   { left: id, host }   { full: true }
 // binary      first byte: slot of the receiver on the way in, slot of the sender on the way out
 import { DurableObject } from 'cloudflare:workers';
-const GRACE = 9000, MAX = 8, TEXT = 64 * 1024, BIN = 512, RATE = 60;           // people, bytes, bytes, messages per second and person
+const GRACE = 9000, MAX = 12, TEXT = 64 * 1024, BIN = 512, RATE = 240;         // people ( PEOPLE in src/core/crowd.js ), bytes, bytes, messages per second and person: a newcomer calls eleven others at once, and without any direct line eleven times eight positions go through here
 const CODE = /^[a-z0-9]{10,24}$/, ID = /^[a-z0-9]{8}$/, KEY = /^[a-z0-9]{16,40}$/;
 const allowed = (req, env) => { const o = req.headers.get('Origin') ?? ''; return (env.ORIGINS ?? '').split(',').map((s) => s.trim()).includes(o) || env.DEV === '1' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o); };
 

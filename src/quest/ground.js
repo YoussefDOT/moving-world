@@ -25,6 +25,8 @@ export class Ground {
   /** where somebody carries a thing: in both hands before the chest. My own I see low in the picture */
   carry(m, p, low = .40, far = .62) { const c = this.ctx.camera; if (p.self) { V.set(0, 0, -1).applyQuaternion(c.quaternion); V.y = Math.max(V.y, -.35); V.normalize(); m.position.set(wrapD(c.position.x - this.x) + V.x * far, c.position.y - this.y + V.y * far - low, wrapD(c.position.z - this.z) + V.z * far); m.rotation.set(0, this.ctx.player.rig.yaw.x, 0); } else { m.position.set(p.x - Math.sin(p.yaw) * .40, p.y + p.eye * .60, p.z - Math.cos(p.yaw) * .40); m.rotation.set(0, p.yaw, 0); } }
   person(tid) { return this.people.find((p) => p.tid === tid) ?? null; }
+  /** how many hands a heavy thing may ask for: those within r metres, but never more than six. With twelve people about, half of them may look on without making it hopeless */
+  hands(r) { let n = 0; for (const p of this.people) if (Math.hypot(p.x, p.z) < r) n++; return Math.min(6, Math.max(1, n)); }
   /** how many of those who are at it have arrived. seat = the table tid -> 2. Whoever only watches from afar is not needed */
   need(table) { let all = 0, there = 0; for (const p of this.people) if (Math.hypot(p.x, p.z) < 26 || table[p.tid]) { all++; if (table[p.tid] === 2) there++; } return { all: Math.max(1, all), there, done: there > 0 && there >= all }; }
   H(x, z) { return this.ctx.field.height(this.x + x, this.z + z) - this.y; }

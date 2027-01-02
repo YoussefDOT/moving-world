@@ -61,8 +61,8 @@ export class NatureAudio {
     return c;
   }
   resume() { if (!this.ctx) return; if (this.ctx.state !== 'running') this.ctx.resume?.().catch(() => {}); }
-  // a few voices that only other people use, so that eight walkers never take the birds away and a loud wood never swallows a friend's steps
-  hire(n = 12) { if (!this.ctx || this.crewed) return; this.crewed = true; const from = this.voices.length; for (let i = 0; i < n; i++) { const v = this.voice(this.speakers ? 'pan' : 'HRTF', from + i); v.crew = 1; this.voices.push(v); } }
+  // a few voices that only other people use, so that twelve walkers never take the birds away and a loud wood never swallows a friend's steps
+  hire(n = 16) { if (!this.ctx || this.crewed) return; this.crewed = true; const from = this.voices.length; for (let i = 0; i < n; i++) { const v = this.voice(this.speakers ? 'pan' : 'HRTF', from + i); v.crew = 1; this.voices.push(v); } }
   voice(kind, i) { const c = this.ctx, lp = c.createBiquadFilter(), g = c.createGain(), s = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .5; lp.frequency.automationRate = 'k-rate'; g.gain.value = 0; s.gain.value = 0; let p;
     if (kind === 'HRTF') { p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.rolloffFactor = 0; for (const k of ['positionX', 'positionY', 'positionZ', 'orientationX', 'orientationY', 'orientationZ']) p[k].automationRate = 'k-rate'; } else p = c.createStereoPanner();
     lp.connect(g); g.connect(p); lp.connect(s); s.connect(this.wetIn); return { i, kind, lp, g, p, s, bus: null, src: null, em: null, shot: null, until: 0, born: 0, occ: 0, level: -99, px: 9, py: 9, pz: 9, lg: -1, ls: -1, lf: -1, crew: 0 }; }

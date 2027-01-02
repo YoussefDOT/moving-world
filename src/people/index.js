@@ -4,9 +4,9 @@
 // Everybody but yourself is one draw call. Your own figure is seen by the shadow maps and by still water only ( layer 2 ); your own arms come into the picture while you greet somebody or hold a glass ( arms.js ).
 // Checks without a screen: node tools/people/check.mjs. Pictures: dev/people.html with dev/people.vite.config.js on port 5196. The stiff parts and the weave are baked: tools/people/bake.mjs, weave.mjs.
 import { tellUpscaler } from './near.js'; import { Color, Group, Mesh, Sphere, StorageBufferAttribute, Vector3, Vector4 } from 'three/webgpu'; import { storage } from 'three/tsl';
-import { u } from '../core/uniforms.js'; import { settings } from '../core/settings.js'; import { MIRROR_LAYER } from '../water/mirror.js'; import { skinAt } from '../track/view.js';
+import { u } from '../core/uniforms.js'; import { PEOPLE } from '../core/crowd.js'; import { settings } from '../core/settings.js'; import { MIRROR_LAYER } from '../water/mirror.js'; import { skinAt } from '../track/view.js';
 import { OUTFITS, patterns } from './outfits.js'; import { Pose } from './pose.js'; import { Cloth } from './cloth.js'; import { CAPS, capsules } from './caps.js'; import { settle, envOf } from './dress.js'; import { ROWS, B } from './skeleton.js'; import { build, readStiff } from './geometry.js'; import { createMaterial, readWeave } from './material.js'; import { OwnArm } from './arms.js'; import { createBits } from './bits.js';
-const MAX = 8, SELF = 2, LEVEL = [45, 150], clamp = (x, a, b) => x < a ? a : x > b ? b : x, HEX = /^#[0-9a-f]{6}$/i, C = new Color(), O3 = [0, 0, 0], CALM = { u: .6, dx: .8, dz: .6 };
+const MAX = PEOPLE, SELF = 2, LEVEL = [45, 150], clamp = (x, a, b) => x < a ? a : x > b ? b : x, HEX = /^#[0-9a-f]{6}$/i, C = new Color(), O3 = [0, 0, 0], CALM = { u: .6, dx: .8, dz: .6 };
 
 class Figure {
   constructor(people, slot) {

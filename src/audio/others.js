@@ -1,6 +1,6 @@
 // others.js - what the feet, clothes and hands of other people sound like, where they are. Same recipes as your own body, but placed: distance, direction, walls, hills, room and water as for nature.
 //   events in ( docs/MULTIPLAYER.md ): other-step, other-land, other-splash, other-sound.   play( name, x, y, z, gain, opts ) is behind the shared moments of ctx.audio.oneShot too
-// They speak through twelve voices of their own ( engine.js, hire ). When all are busy the quietest far one makes room, so a crowd gets denser but never louder than the mixer allows.
+// They speak through sixteen voices of their own ( engine.js, hire ). When all are busy the quietest far one makes room, so a crowd gets denser but never louder than the mixer allows.
 import { near, len } from './engine.js'; import { SOUNDS } from './catalog.js'; import { makeWay } from './paths.js';
 const { min, max, log10, random } = Math, clamp = (x, a, b) => min(b, max(a, x)), db = x => 20 * log10(max(x, 1e-5)), LOST = -62;
 // sounds that belong to a body have no distance of their own: [ LUFS, at how many metres ]. A little under what you hear of yourself
@@ -27,7 +27,7 @@ export class Others {
     const l = -30.5 + clamp(12 * log10(max(v, .5) / 2.4), -6, 4.5) + 4 * (clamp(e.power ?? .6, 0, 1.2) - .6) + 2 * (random() - .5); if (this.reach(e.x, y, e.z, l, 2) < LOST) { this.skipped++; return; } const r = random();
     if (depth > .72 + r * .2) this.play('wadeWaist', e.x, y + depth, e.z, clamp(.45 + v * .5, .4, 1.2)); else if (depth > .22 + r * .14) this.play('wadeKnee', e.x, y + depth, e.z, clamp(.5 + v * .4, .4, 1.3));
     else this.send(E.stepTake(depth > .06 ? 'shallows' : this.ground(e.surface, e.x, e.z, depth), v > 3.4 ? 1 : v < 1.2 ? 2 : 0, .25), e.x, y + .05, e.z, l, 2, 1, .3, .95 + .1 * r);
-    let busy = 0; for (const q of E.voices) if (q.crew && q.shot) busy++; if (this.d < 7 && r < .65 && busy < 8) this.play('cloth', e.x, y + .8, e.z, clamp(.5 + v * .3, .6, 1.7), { delay: .07 + r * .06 }); }                                              // long robes: heard a little more than a jacket
+    let busy = 0; for (const q of E.voices) if (q.crew && q.shot) busy++; if (this.d < 7 && r < .65 && busy < 10) this.play('cloth', e.x, y + .8, e.z, clamp(.5 + v * .3, .6, 1.7), { delay: .07 + r * .06 }); }                                              // long robes: heard a little more than a jacket
   land(e) { if (!this.e.running || !e) return; const v = e.speed ?? 2.5, depth = e.depth ?? 0, y = e.y ?? 0; if (depth > .5) return this.splash({ ...e, kind: 'plunge' }); const g = depth > .06 ? 'shallows' : this.ground(e.surface, e.x, e.z, depth), l = clamp(-32 + 14 * log10(max(v, .8)), -33, -20);
     this.send(this.e.stepTake(g, 1, .5), e.x, y + .05, e.z, l, 2, 1, .3); this.send(this.e.stepTake(g, 1, .5), e.x, y + .05, e.z, l - 1.5, 2, 1, .3, 1, .014 + random() * .012); if (depth > .06) this.play('splashSmall', e.x, y + depth, e.z, clamp(v / 4, .3, 1.4)); if (v > 2.2) this.play('landSoft', e.x, y + .3, e.z, clamp((v - 1.4) / 4, .12, 1.7)); }
   splash(e) { if (!this.e.running || !e) return; const k = e.kind ?? 'plunge', v = e.speed ?? 3, y = e.y ?? 0; if (k === 'step' || k === 'submerge') return; if (k === 'stroke' || k === 'tread') return this.play(k, e.x, y, e.z, .55 + .5 * clamp(v, 0, 1)); if (k === 'surface') return this.play('surface', e.x, y, e.z, .8);

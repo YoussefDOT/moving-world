@@ -76,9 +76,11 @@ export async function create(ctx) {
   events.on('settings', () => { if (net.host) net.send('pace', myPace()); });
 
   // ---------------------------------------------------------------- beside a friend: where there is room for a body, and looking the way they look
-  function goTo(id) {
-    const s = peers.get(id)?.subject; if (!s || !peers.get(id).known) return false; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), f = W.layer; let at = null;
-    for (const [r, b] of [[1.5, .3], [-1.5, .3], [1.6, -.8], [-1.6, -.8], [0, -1.8], [0, 1.8]]) { const x = s.p.x + c * r + n * b, z = s.p.z - n * r + c * b, o = W.stand(x, z, s.p.y, 1.2, true); if (o && Math.abs(o.y - s.p.y) < 1.2 && !net.nearby(o.x, o.z, .7)) { at = { x: o.x, y: o.y, z: o.z }; break; } } W.layer = f; at ??= { x: s.p.x + c * 1.5, y: s.p.y, z: s.p.z - n * 1.5 };
+  // arriving: several may come at the same moment and cannot see each other yet, so each begins with a place of its own
+  const ROUND = [[1.5, .3], [-1.5, .3], [1.6, -.8], [-1.6, -.8], [0, -1.8], [0, 1.8], [2.6, 0], [-2.6, 0], [1.2, -2.4], [-1.2, -2.4], [1.3, 2.3], [-1.3, 2.3]];
+  function goTo(id, arriving = false) {
+    const s = peers.get(id)?.subject, n0 = arriving ? Math.max(0, (links?.slot ?? 1) - 1) : 0; if (!s || !peers.get(id).known) return false; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), f = W.layer; let at = null;
+    for (let i = 0; i < ROUND.length; i++) { const [r, b] = ROUND[(i + n0) % ROUND.length], x = s.p.x + c * r + n * b, z = s.p.z - n * r + c * b, o = W.stand(x, z, s.p.y, 1.2, true); if (o && Math.abs(o.y - s.p.y) < 1.2 && !net.nearby(o.x, o.z, .7)) { at = { x: o.x, y: o.y, z: o.z }; break; } } W.layer = f; at ??= { x: s.p.x + c * 1.5, y: s.p.y, z: s.p.z - n * 1.5 };
     player.place(at.x, at.z, s.yaw, 0, at.y); events.emit('teleport'); return true;
   }
 
@@ -129,7 +131,7 @@ export async function create(ctx) {
     if (performance.now() - mapAt > 1000) { mapAt = performance.now(); const n = ctx.map?.chart?.fresh?.(); if (n && links && peers.size) net.send('map', n); }
     if (!links) { moments.update(dt); return; } const now = performance.now(), eye = body.p; fill(dt); tell(now);
     if (slew) { const k = clamp(slew, -.06 * dt, .06 * dt); u.time.value += k; slew = Math.abs(slew) > Math.abs(k) + 1e-4 ? slew - k : 0; }
-    for (const p of peers.values()) { const first = !p.known; if (!p.show(now, dt, eye)) continue; p.known = true; shape(p, dt, now); if (first && visit && (p.id === links?.host || peers.size === 1)) { visit = false; goTo(p.id); events.emit('net-arrived', p.id); } if (now - p.heard > 6000) p.subject.away = true; }
+    for (const p of peers.values()) { const first = !p.known; if (!p.show(now, dt, eye)) continue; p.known = true; shape(p, dt, now); if (first && visit && (p.id === links?.host || peers.size === 1)) { visit = false; goTo(p.id, true); events.emit('net-arrived', p.id); } if (now - p.heard > 6000) p.subject.away = true; }
     company(eye); const D = doors(); for (let i = 0; i < D.length; i++) { const t = D[i].target; if (doorWas[i] === undefined) doorWas[i] = t; else if (Math.abs(t - doorWas[i]) > .01) { doorWas[i] = t; net.send('door', [i, +t.toFixed(3)]); } }
     if (now - clockAt > 3000) { clockAt = now; links.ping(); if (net.host) net.send('clock', u.time.value); } moments.update(dt);
   }, dispose() { leave(); } };
